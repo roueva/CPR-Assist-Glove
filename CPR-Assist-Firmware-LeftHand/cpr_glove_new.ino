@@ -115,6 +115,7 @@ static float _imuTestPalmPeakMM = 0;
 static float _imuTestWristPeakMM = 0;
 static float _imuTestPalmEndMM = 0;
 static float _imuTestWristEndMM = 0;
+static volatile bool _imuRawPrintReq = false;  // 'r' — one raw accel line
 #endif
 
 // Confirms can arrive rapidly when the app finishes syncing several pending
@@ -752,11 +753,29 @@ static void sensorTask(void* pv) {
     }
     xSemaphoreGive(gI2CMutex);
 
+#if IMU_TEST_LOG
+    // Glove flat, palm down: palm gravity should be on +Y, wrist on +X
+    // (IMU_*_VERT_AXIS/SIGN in config.h).
+    if (_imuRawPrintReq) {
+      _imuRawPrintReq = false;
+      Serial.printf("IRAW palm ax=%.0f ay=%.0f az=%.0f mg | wrist ax=%.0f ay=%.0f az=%.0f mg"
+                    " (wristOk=%d dropped=%d)\n",
+                    palm.ax, palm.ay, palm.az, wrist.ax, wrist.ay, wrist.az,
+                    imuWristOk(), imuWristDropped());
+    }
+#endif
+
     // Freeze CF accel correction during any hand motion (COMPRESSING or RELEASING).
     // Only run full accel-corrected CF update when truly stationary (RELEASED).
     // During motion, gyro-only propagation prevents motion accel from corrupting
     // the gravity rotation estimate (Foxlin 2005, Madgwick 2010).
-    if (!depthIsReleased()) {
+    bool freezeGravity = !depthIsReleased();
+#if IMU_TEST_LOG
+    // ITEST moves the glove with no force, so it stays RELEASED and the CF
+    // would track the move as gravity. Freeze it as a real stroke does.
+    if (_imuTestActive) freezeGravity = true;
+#endif
+    if (freezeGravity) {
       imuUpdateFiltersGyroOnly(palm, wrist, dt);
     } else {
       imuUpdateFilters(palm, wrist, dt);
@@ -1820,11 +1839,16 @@ void loop() {
         _imuTestActive = true;
         Serial.println(F("ITEST GO — move glove now, 1 second window"));
       }
+    } else if (c == 'r' || c == 'R') {
+      _imuRawPrintReq = true;  // printed by sensorTask on its next read
     }
   }
-#endif
+  // Poll the keyboard every 20 ms — portMAX_DELAY below would read it once.
+  vTaskDelay(pdMS_TO_TICKS(20));
+#else
   // Everything runs in FreeRTOS tasks. loop() is unused.
   vTaskDelay(portMAX_DELAY);
+#endif
 }
 
 // Accessors for storage.cpp

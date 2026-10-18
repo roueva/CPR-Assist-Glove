@@ -25,7 +25,7 @@ claims (marked below) — they were not otherwise audited.
 | `gState.wristFlexionAngle` | deg, ±45 | `cfPalm.pitch - cfWrist.pitch` in degrees, or 0 if wrist IMU dropped (`imu.cpp:376-378`, `depth.cpp:820-821`). | 28-31 f32 | `wristFlexionAngle` | flexion indicator |
 | `gState.compressionAxisDeviation` | deg | `fabsf(imuGetPalmRollDeg())` — palm-IMU CF roll (`depth.cpp:822`). | 32-35 f32 | `compressionAxisDeviation` | axis deviation indicator |
 | `gState.depthTrend` | cm | 5-compression rolling average of peak depths, mm→cm (`depth.cpp:80-85,761`). | 36-39 f32 | `depthTrend` | trend line |
-| `gState.recoilAchieved` | bool | `_recoilValleyForceN < FORCE_LEANING_THRESHOLD && _recoilValleyDepthMM < RECOIL_RESIDUAL_MAX_MM` (`depth.cpp:715-716,729`). | 40 u8 | `recoilAchieved` | recoil flag |
+| `gState.recoilAchieved` | bool | `_recoilValleyForceN < RECOIL_FORCE_MAX_N (25 N) && _recoilValleyDepthMM < RECOIL_RESIDUAL_MAX_MM` (`depth.cpp:715-716,729`). | 40 u8 | `recoilAchieved` | recoil flag |
 | `gState.leaningDetected` | bool | Force > `FORCE_LEANING_THRESHOLD` while released, sustained ≥`LEANING_PERSISTENCE_MS` (`depth.cpp:457-466`). | 41 u8 | `leaningDetected` | leaning flag |
 | `gState.overForceFlag` | bool | Peak force this compression > scenario overforce limit (`depth.cpp:718,730`). | 42 u8 | `overForceFlag` | over-force flag |
 | `gState.postureOk` | bool | `fabsf(wristAlignmentAngle) < WRIST_ALIGN_WARN_DEG` (`depth.cpp:717,731`). | 43 u8 | `postureOk` | posture flag |

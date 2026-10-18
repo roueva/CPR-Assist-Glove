@@ -317,8 +317,9 @@
 #define FORCE_OVERFORCE_PEDS 400.0f  // N
 
 // Leaning: residual force between compressions
-#define FORCE_LEANING_THRESHOLD 5.0f  // N (spec §3, recoilAchieved / leaningDetected)
+#define FORCE_LEANING_THRESHOLD 5.0f  // N (spec §3, leaningDetected — recoil uses RECOIL_FORCE_MAX_N)
 #define RECOIL_RESIDUAL_MAX_MM 5.0f  // mm — residual depth must drop below this for valid recoil (spec §3: <0.5cm)
+#define RECOIL_FORCE_MAX_N 25.0f  // N — residual force must drop below this for full recoil (spec §3). ~2.5 kg, the usual incomplete-recoil cutoff; 5 N failed rescuers whose resting hand stayed on the chest
 #define LEANING_PERSISTENCE_MS 200UL  // ms — force must stay > threshold this long
 
 // Recoil: valley depth after peak

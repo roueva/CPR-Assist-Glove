@@ -643,6 +643,13 @@ if (_state == CompState::COMPRESSING) {
                     srcName,
                     finalMM, finalConf * 100.0f,
                     _peakForce, forceCalibK());
+      // Confidence breakdown — which imuConfidence() term failed (imu.cpp).
+      Serial.printf("[IMU-CONF] comp=%d: palm vRes=%.2fm/s tilt=%.0fdeg conf=%.0f%% | wrist vRes=%.2fm/s conf=%.0f%%\n",
+                    _compressionNum,
+                    integPalm.vResidualAtRelease,
+                    (integPalm.tiltMaxDeg > -9000.0f) ? integPalm.tiltMaxDeg - integPalm.tiltMinDeg : 0.0f,
+                    palmConf * 100.0f,
+                    integWrist.vResidualAtRelease, wristConf * 100.0f);
 #endif
 
 #if DEPTH_PIPELINE_LOG
@@ -662,7 +669,7 @@ if (_state == CompState::COMPRESSING) {
               forceCalibK(), finalMM,
               (_lastCompStartMs > 0) ? (unsigned long)(_thisCompStartMs - _lastCompStartMs) : 0UL,
               (_recoilValleyDepthMM < 9000.0f) ? _recoilValleyDepthMM : 0.0f,
-              (_recoilValleyDepthMM < RECOIL_RESIDUAL_MAX_MM && _recoilValleyForceN < FORCE_LEANING_THRESHOLD) ? "RECOIL_OK" : "NO_RECOIL");
+              (_recoilValleyDepthMM < RECOIL_RESIDUAL_MAX_MM && _recoilValleyForceN < RECOIL_FORCE_MAX_N) ? "RECOIL_OK" : "NO_RECOIL");
 #endif
 
      bool validDepth = (imuMM > VALID_DEPTH_MIN_MM && imuMM < VALID_DEPTH_MAX_MM);  // gates the depth-trend buffer and the depth SD accumulators below (not per-compression storage); kept independent of the new IMU-confidence calibration gate
@@ -744,8 +751,8 @@ if (_state == CompState::COMPRESSING) {
           // Grade on THIS compression's own rate, not the smoothed display
           // value — every compression must stand on its own.
           bool goodFreq = (_gradeRate >= s.targetRateMin && _gradeRate <= s.targetRateMax);
-          // Spec §3: recoil = depth returned to <0.5cm AND force dropped below 5N
-          bool goodRecoil = (_recoilValleyForceN < FORCE_LEANING_THRESHOLD) &&
+          // Spec §3: recoil = depth returned to <0.5cm AND force dropped below RECOIL_FORCE_MAX_N (25 N)
+          bool goodRecoil = (_recoilValleyForceN < RECOIL_FORCE_MAX_N) &&
                             (_recoilValleyDepthMM < RECOIL_RESIDUAL_MAX_MM);
           bool goodPosture = (fabsf(s.wristAlignmentAngle) < WRIST_ALIGN_WARN_DEG);
           bool overForce = (_peakForce > overForceN);
