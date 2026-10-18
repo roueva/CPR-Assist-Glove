@@ -201,11 +201,11 @@
 // Laerdal Little Anne study manikin k. Used in place of K_POPULATION_DEFAULT
 // when FORCE_CALIB_LOCK is 1, so every study participant is scored against
 // the same manikin-derived coefficient instead of one refit per session.
-// Revised 2026-09-16: bench-tested at 3.15 on the study glove the night
-// before the study and confirmed correct against manual reference
-// measurements — supersedes the earlier 3.45 (10-run average from a
-// previous calibration pass). Needs the thesis text updated to match.
-#define K_STUDY_LOCKED 3.15f
+// Revised 2026-10-18: 2.90, from the June self-calibration log (20 IMU
+// fits on this glove; the last 12, after the early upward trend settled,
+// span 2.78–3.14, mean 2.94, sd 0.14). Supersedes 3.15 (single bench check
+// 2026-09-16) and 3.45 (earlier 10-run average).
+#define K_STUDY_LOCKED 2.90f
 
 
 // ── Force sensor ──────────────────────────────────────────────────────────────

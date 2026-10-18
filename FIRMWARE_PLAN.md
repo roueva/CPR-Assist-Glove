@@ -422,7 +422,7 @@ Last thing before the first participant. Verify on the flashed firmware, not
 in the source.
 
 - [ ] `FORCE_CALIB_LOCK = 1` — `config.h:370`
-- [ ] `K_STUDY_LOCKED = 3.15f` — `config.h:208` (left-hand study glove;
+- [ ] `K_STUDY_LOCKED = 2.90f` — `config.h:208` (left-hand study glove;
       `K_POPULATION_DEFAULT` 1.30f is the Emergency fallback, not the study value)
 - [ ] `DEPTH_PIPELINE_LOG = 0` — `config.h:264`
 - [ ] `DEPTH_SELECTOR_LOG = 0` — `config.h:268`

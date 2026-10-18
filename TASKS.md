@@ -300,7 +300,7 @@ not part of this gate unless that changes):
   *last*, after the CALIB-line hardware check in `CORRECTIONS.md` (which
   needs `DEPTH\_PIPELINE\_LOG` live to read), not before.
 * \[ ] `FORCE\_CALIB\_LOCK = 1` — `config.h:370` (already 1)
-* \[ ] `K\_STUDY\_LOCKED = 3.15f` — `config.h:208` (already 3.15 on this
+* \[ ] `K\_STUDY\_LOCKED = 2.90f` — `config.h:208` (already 2.90 on this
   glove; 3.45 is the right-hand glove's value, don't check against it)
 * \[ ] `DEPTH\_PIPELINE\_LOG = 0` — `config.h:264` (currently 1 — leave at 1
   until the CALIB-line check passes, see `STUDY\_BUILD` above)
