@@ -332,8 +332,8 @@ Engineering telemetry for the glove diagnostics sheet. The glove queues this fra
 | 4 | wristWhoAmI (uint8) | WHO_AM_I register value read from the wrist LSM6DSOX. Expected 0x6C. |
 | 5 | i2cScanResult (uint8) | Bitmask of I2C devices found on the TCA9548A multiplexer. Bit 0: palm LSM6DSOX (IMU). Bit 1: wrist LSM6DSOX (IMU). Bit 2: MAX30205 (patient temperature). Bit 3: GXHT30 (rescuer temperature/humidity). Bit 4: MAX30102 rescuer (wrist). Bit 5: MAX30102 patient (fingertip). Bits 6–7 reserved. |
 | 6 | actionResult (uint8) | Last diagnostic event. 0x01–0x06 = acknowledgement of the matching 0xEE DIAG_ACTION code. 0x10 | n (0x10–0x1F) = a physical button event, n = button event type. 0x00 = nothing since DIAG_START. |
-| 7–8 | palmAccelMag (int16 LE) | Palm IMU motion acceleration magnitude × 100, in milli-g. Divide by 100 in the app. |
-| 9–10 | wristAccelMag (int16 LE) | Wrist IMU motion acceleration magnitude × 100, in milli-g. Divide by 100 in the app. |
+| 7–8 | palmAccelMag (int16 LE) | Palm IMU signed motion acceleration (+ = downward, into the chest) × 100, in milli-g. Divide by 100 in the app. |
+| 9–10 | wristAccelMag (int16 LE) | Wrist IMU signed motion acceleration (+ = downward, into the chest) × 100, in milli-g. Divide by 100 in the app. |
 | 11–12 | rescuerPpgFiltered (int16 LE) | Filtered AC component of the rescuer (wrist) MAX30102 PPG waveform, in raw sensor counts. Bench-observed range approximately ±300. |
 | 13–16 | rescuerPpgDc (uint32 LE) | DC baseline of the rescuer PPG signal, in raw IR counts. Bench-observed up to approximately 138000, which overflows both int16 and uint16, hence uint32. The sensor has no sub-count precision, so an integer type is used rather than float32. A value at or near zero indicates the sensor is not seeing tissue. |
 | 17 | buildFlags (uint8) | Compile-time configuration of the flashed firmware. Bit 0: STUDY_BUILD. Bit 1: BLE_DEBUG_SERIAL. Bit 2: DEPTH_PIPELINE_LOG. Bit 3: DEPTH_SELECTOR_LOG. Bit 4: FORCE_TEST_LOG. Bit 5: IMU_TEST_LOG. Bits 6–7 reserved. See the note below. |
