@@ -37,9 +37,9 @@ float depthGetAvg();  // returns mean depth in cm
 // compression's recoil valley tracking. See depth.cpp comment.
 void depthFinalizeLastValley();
 
-// True for exactly one depthUpdate() call — the moment live depth crosses
-// the lower target threshold (e.g. 5.0 cm adult) on the way down. Used to
-// drive the clicker. Auto-resets when depth returns below CLICK_RESET_MM.
+// True for exactly one depthUpdate() call — the moment force-model depth
+// crosses the lower target threshold (e.g. 5.0 cm adult) on the way down. Used
+// to drive the clicker. Re-arms when the stroke is released (force < 20 N).
 bool depthClickJustTriggered();
 
 bool depthIsReleased();  // true when CompState == RELEASED (hand stationary)

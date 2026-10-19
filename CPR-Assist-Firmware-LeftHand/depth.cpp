@@ -10,8 +10,8 @@
 static StoredCompression _storedComps[STORAGE_MAX_COMPRESSIONS];
 static uint16_t _storedCompCount = 0;
 
-// Clicker state: armed = ready to fire; latched = depth currently above
-// threshold (no re-fire until depth drops below CLICK_RESET_MM again).
+// Clicker state: armed = ready to fire; fires once per stroke when force-model
+// depth crosses the lower target, re-arms when the stroke is released.
 static bool _clickJustFired = false;
 
 // Public accessor for storage.cpp
@@ -451,22 +451,19 @@ if (_state == CompState::COMPRESSING) {
   if (_displayDepthCm < DISPLAY_DEPTH_NOISE_FLOOR_CM) _displayDepthCm = 0.0f;
   s.depth = _displayDepthCm;
 
-  // Clicker — fires the instant live depth crosses the lower target, once
-  // per stroke, only on a trustworthy IMU reading. Re-arms after recoil.
-  // Deliberately reads _liveDepthCm, NOT _displayDepthCm: _liveDepthCm
-  // unconditionally zeroes on release, while _displayDepthCm (above) stays
-  // non-zero through recoil whenever forceN > FORCE_LEANING_THRESHOLD
-  // (5N) once calibrated — true for nearly every real compression, since
-  // CPR technique keeps hands in continuous contact with the chest. Using
-  // _displayDepthCm here was tried and reverted: it left _clickArmed stuck
-  // false after the first stroke because the click never saw depth drop
-  // back below CLICK_RESET_MM.
+  // Clicker — fires the instant force-model depth crosses the lower target,
+  // once per stroke, so it agrees with the depth bar and the scored depth.
+  // Was the IMU _liveDepthCm until 2026-10-19 (that integral misses the push
+  // on the manikin). Re-arms on the RELEASED state (force < FORCE_RELEASE_DONE),
+  // not on a depth floor: hands stay on the chest between strokes, so a depth
+  // floor never re-armed when the display depth was used (reverted 2026-09-16).
   static bool _clickArmed = true;
-  const float liveMM = _liveDepthCm * 10.0f;
-  if (s.sessionActive && _clickArmed && liveMM >= s.targetDepthMinMM && !integPalm.diverged) {
-    _clickJustFired = true;
-    _clickArmed = false;
-  } else if (liveMM < CLICK_RESET_MM) {
+  if (_state == CompState::COMPRESSING) {
+    if (s.sessionActive && _clickArmed && forceToDepth(forceN) >= s.targetDepthMinMM) {
+      _clickJustFired = true;
+      _clickArmed = false;
+    }
+  } else {
     _clickArmed = true;
   }
 
