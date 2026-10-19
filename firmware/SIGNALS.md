@@ -703,8 +703,8 @@ likewise).
 | 4 | `diagWristWhoAmI` | u8 | cached, set on `CMD_DIAG_START` |
 | 5 | `diagI2cScanResult` | u8 | cached, set on `CMD_DIAG_ACTION`/`DIAG_ACTION_I2C_SCAN` |
 | 6 | `diagActionResult` | u8 | cached, set on any diag action |
-| 7-8 | palm motion accel ×100 (mg) | i16 LE | `imuGetMotionAccelPalm()`, sampled at push time. Signed, + = downward (into the chest) |
-| 9-10 | wrist motion accel ×100 (mg) | i16 LE | `imuGetMotionAccelWrist()`, sampled at push time. Signed, + = downward (into the chest) |
+| 7-8 | palm motion accel ×100 (mg) | i16 LE | `imuGetMotionAccelPalm()`, sampled at push time |
+| 9-10 | wrist motion accel ×100 (mg) | i16 LE | `imuGetMotionAccelWrist()`, sampled at push time |
 | 11-12 | rescuer PPG filtered (counts) | i16 LE | `max30102DiagRescuerFiltered()` — doc'd ±300, i16 ample |
 | 13-16 | rescuer PPG DC (counts) | **u32 LE** | `max30102DiagRescuerDc()` |
 | 17-95 | unused | — | zero-filled by `makeItem()` |

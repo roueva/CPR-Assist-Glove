@@ -300,11 +300,9 @@ static float worldVertAccel(const IMURaw& raw, const CompFilter& cf) {
   const float gz = cf.grav_z / gMag;
 
   // Project raw accel onto gravity direction → gives gravity component
-  // Subtract from 1 g → pure motion accel along compression axis, + = downward
-  // (into the chest). At rest the accel reads +1 g pointing up, so pushing down
-  // lowers gravComponent. integrateCompression counts + as deeper.
+  // Subtract 9.81 → pure motion accel along compression axis
   const float gravComponent = ax*gx + ay*gy + az*gz;
-  float a_motion = gMag * 9.81f - gravComponent;  // own measured 1 g — cancels accel scale error (palm reads ~0.98 g at rest)
+  float a_motion = gravComponent - gMag * 9.81f;  // own measured 1 g — cancels accel scale error (palm reads ~0.98 g at rest)
 
   if (fabsf(a_motion) < ACC_DEADBAND_MS2) a_motion = 0.0f;
   return a_motion;
