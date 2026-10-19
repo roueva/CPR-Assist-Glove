@@ -434,26 +434,20 @@ if (_state == CompState::COMPRESSING) {
     _liveDepthCm = 0.0f;  // RELEASED → bar returns to zero
   }
   if (_liveDepthCm < LIVE_DEPTH_NOISE_FLOOR_CM) _liveDepthCm = 0.0f;  // floor sensor noise
-  // Display-only smoothed depth — follows the true integrated displacement up
+  // Display-only depth (phone bar + glove LEDs) — follows the force model up
   // AND down so the bar shows the whole motion. Separate from _liveDepthCm so
   // valley/recoil grading (line ~445) stays on the unchanged signal.
-  // COMPRESSING always uses the raw IMU integral, never the force model:
-  // peak force during a stroke is a brief, narrow spike, and this value is
-  // EMA-smoothed (LIVE_DEPTH_EMA_ALPHA below) — a smoothed filter structurally
-  // undershoots a narrow spike, while the unsmoothed IMU integral rises
-  // continuously through the downstroke and doesn't have that problem. Tried
-  // switching this branch to the force model once calibrated, reverted
-  // 2026-09-16 after hardware testing showed the bar visibly undershooting
-  // the DEPTH band (e.g. final depth 5.2cm graded correct, bar still
-  // orange) — confirmed via forceToDepth(_peakForce) (unsmoothed peak) vs.
-  // this EMA-on-instantaneous-forceN path (smoothed, spike-clipped).
-  const float dispTarget = (_state == CompState::COMPRESSING)
-                             ? fmaxf(0.0f, integPalm.depthM * 100.0f)
-                             : (forceN > FORCE_LEANING_THRESHOLD)
-                                 // released but still pressing → show the lean
-                                 ? forceCalibK() * powf(forceN, DEPTH_EXPONENT) / 10.0f
-                                 : 0.0f;  // truly released → rest at 0
-  _displayDepthCm += LIVE_DEPTH_EMA_ALPHA * (dispTarget - _displayDepthCm);
+  // Force, not the IMU integral: on the manikin the integral misses the push
+  // (hand already moving at the 30 N / 20 N stroke boundaries), so the bar
+  // rose during recoil instead. The 2026-09-16 force attempt undershot because
+  // the EMA clipped the force peak. Here the bar rises with no smoothing, so
+  // its peak is forceToDepth(_peakForce) — the same depth the stroke is scored
+  // with — and eases down with LIVE_DEPTH_EMA_ALPHA.
+  const float dispTarget = (_state == CompState::COMPRESSING || forceN > FORCE_LEANING_THRESHOLD)
+                             ? forceToDepth(forceN) / 10.0f  // pushing, or released but still leaning
+                             : 0.0f;                          // truly released → rest at 0
+  if (dispTarget > _displayDepthCm) _displayDepthCm = dispTarget;
+  else _displayDepthCm += LIVE_DEPTH_EMA_ALPHA * (dispTarget - _displayDepthCm);
   if (_displayDepthCm < DISPLAY_DEPTH_NOISE_FLOOR_CM) _displayDepthCm = 0.0f;
   s.depth = _displayDepthCm;
 

@@ -70,7 +70,7 @@ Sent continuously at 10 Hz whenever the glove is on and BLE is connected. All mu
 | **Bytes** | **Type** | **Field** | **Unit/Range** | **Description** |
 | --- | --- | --- | --- | --- |
 | ── CORE COMPRESSION (bytes 0–23) |  |  |  |  |
-| 0–3 | float32 | depth | cm (0.0–15.0) | Instantaneous hand displacement from calibrated resting position. Rises on downstroke, falls on upstroke. Primary source for live depth bar animation. |
+| 0–3 | float32 | depth | cm (0.0–15.0) | Live display depth from the force model (calibrated k), rising with force on the downstroke and easing down on the upstroke. Its per-stroke peak equals the force-model depth the stroke is scored with. Shows lean depth above 5 N between strokes, 0 when released. Drives the app depth bar and the glove LED bar. |
 | 4–7 | float32 | frequency | BPM (0–250) | 5-compression rolling-average rate in BPM. Used for the rate arrow/gauge. Smoother than instantaneous rate. Zero if fewer than 2 compressions recorded. |
 | 8–11 | float32 | force | N (0–1000) | FlexiForce A401 calibrated force. Continuous — zero between compressions. Used internally for recoil detection, leaning detection, and over-force flagging. NOT displayed as a raw number in the UI. |
 | 12–15 | float32 | instantaneousRate | BPM (0–250) | Rate computed from the interval between the last two compressions only. Used for per-compression grade calculation. More reactive than frequency field. |
@@ -419,7 +419,7 @@ Mode 2 is a blind assessment mode. The glove suppresses all feedback channels (D
 
 | **Metric** | **Source** | **Channel** | **Notes** |
 | --- | --- | --- | --- |
-| Instantaneous depth (cm) | IMU fusion + FlexiForce | LIVE | Continuous 10 Hz — drives depth bar |
+| Instantaneous depth (cm) | FlexiForce (force model) | LIVE | Continuous 10 Hz — drives depth bar |
 | Depth trend (5-comp avg, cm) | Firmware computed | LIVE | 5-comp rolling avg. Drives fatigue trend line on graph. |
 | Average depth | App-computed | — | Mean of compression[].depth |
 | Depth consistency % | App-computed | — | correctDepth / totalCompressions |
