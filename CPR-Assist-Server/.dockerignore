@@ -1,0 +1,9 @@
+node_modules
+.env
+.env.local
+*.log
+data/
+scripts/__pycache__/
+*.pyc
+bootstrap-request.json
+local_db_backup.sql

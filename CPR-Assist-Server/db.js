@@ -11,10 +11,10 @@ if (!connectionString) {
 
 const pool = new Pool({
     connectionString,
-    ssl: connectionString?.includes('railway.app')
+    ssl: connectionString?.includes('railway.app') || connectionString?.includes('supabase.com')
         ? { rejectUnauthorized: false }
         : false,
-    max: 20,
+    max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
     allowExitOnIdle: true,
