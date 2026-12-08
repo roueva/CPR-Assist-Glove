@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,25 +10,84 @@ import '../../../providers/session_provider.dart';
 import '../services/export_service.dart';
 import '../services/achievement_service.dart';
 import '../services/certificate_service.dart';
+import 'session_service.dart';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// achievements_screen.dart
+//
+//   AchievementsScreen     ← hero · certificate path chart · badges · certs
+//   _HeroProgressCard      ← ring (x of y) · headline · streak · latest unlock
+//   _CertificatePathCard   ← step chart: qualifying sessions vs session number,
+//                             dashed lines at the certificate milestones
+//   _BadgeGrid / _Badge    ← 3-column achievement badges, progress ring on
+//                             locked ones, tap for details
+//   _CertificateCard       ← certificate with progress bar or PDF download
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Standard luminance weights — renders a locked badge's emoji in grey.
+const ColorFilter _greyscale = ColorFilter.matrix(<double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0,      0,      0,      1, 0,
+]);
+
+String _fmtDate(DateTime d) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final l = d.toLocal();
+  return '${l.day} ${months[l.month - 1]} ${l.year}';
+}
 
 class AchievementsScreen extends ConsumerWidget {
   const AchievementsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final achievements  = ref.watch(achievementsProvider);
-    final certificates  = ref.watch(certificatesProvider);
-    final streak        = ref.watch(currentStreakProvider);
-    final authState     = ref.watch(authStateProvider);
-    final username      = authState.username ?? 'Participant';
-    final unlocked      = achievements.where((a) => a.unlocked).length;
+    final achievements = ref.watch(achievementsProvider);
+    final certificates = ref.watch(certificatesProvider);
+    final streak       = ref.watch(currentStreakProvider);
+    final authState    = ref.watch(authStateProvider);
+    final username     = authState.username ?? 'Participant';
+    final unlocked     = achievements.where((a) => a.unlocked).length;
+    final earnedCerts  = certificates.where((c) => c.earned).length;
 
-    // Most recently unlocked achievement (for the banner)
-    final lastUnlocked  = achievements
-        .where((a) => a.unlocked)
-        .lastOrNull;
+    final training = [
+      ...?ref.watch(sessionSummariesProvider).valueOrNull
+          ?.where((s) => s.isTraining),
+    ]..sort((a, b) => (a.sessionStart ?? DateTime(0))
+        .compareTo(b.sessionStart ?? DateTime(0)));
 
-    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    // Most recently unlocked achievement, by the date it was unlocked.
+    final dated = achievements
+        .where((a) => a.unlocked && a.unlockedAt != null)
+        .toList()
+      ..sort((a, b) => b.unlockedAt!.compareTo(a.unlockedAt!));
+    final latest = dated.firstOrNull;
+
+    final blocks = <Widget>[
+      _HeroProgressCard(
+        unlocked: unlocked,
+        total:    achievements.length,
+        streak:   streak,
+        latest:   latest,
+      ),
+      _CertificatePathCard(training: training),
+      _SectionHeader(
+        title:  'Achievements',
+        detail: '$unlocked of ${achievements.length} unlocked',
+      ),
+      _BadgeGrid(achievements: achievements),
+      _SectionHeader(
+        title:  'Certificates',
+        detail: '$earnedCerts of ${certificates.length} earned',
+        icon:   Icons.workspace_premium_rounded,
+      ),
+      for (final c in certificates)
+        _CertificateCard(cert: c, username: username),
+    ];
 
     return Scaffold(
       backgroundColor: AppColors.screenBgGrey,
@@ -44,156 +104,49 @@ class AchievementsScreen extends ConsumerWidget {
         title: Text('Achievements', style: AppTypography.heading(size: 18)),
       ),
       body: ListView(
-        padding: EdgeInsets.only(
-          top:    AppSpacing.sm,
-          bottom: AppSpacing.md + bottomPad,
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm + AppSpacing.xs,
+          AppSpacing.md,
+          AppSpacing.md + context.safeBottom,
         ),
         children: [
-          // ── Unlock banner (most recent) ──────────────────────────────────
-          if (lastUnlocked != null)
-            _UnlockBanner(achievement: lastUnlocked),
-
-          // ── Hero progress card ───────────────────────────────────────────
-          _HeroProgressCard(
-            unlocked:     unlocked,
-            total:        achievements.length,
-            streak:       streak,
-            certificates: certificates,
-          ),
-
-          // ── Achievements list ────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.sm),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Achievements',
-                    style: AppTypography.heading(size: 16)),
-                Text('$unlocked of ${achievements.length} unlocked',
-                    style: AppTypography.caption(
-                        color: AppColors.textSecondary)),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Column(
-              children: [
-                // Unlocked group
-                ...achievements
-                    .where((a) => a.unlocked)
-                    .map((a) => _AchievementRow(achievement: a)),
-                if (achievements.any((a) => a.unlocked) &&
-                    achievements.any((a) => !a.unlocked))
-                  const Padding(
-                    padding:
-                    EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    child: Divider(
-                        color: AppColors.divider,
-                        thickness: 1,
-                        height: 1),
-                  ),
-                // Locked group
-                ...achievements
-                    .where((a) => !a.unlocked)
-                    .map((a) => _AchievementRow(achievement: a)),
-              ],
-            ),
-          ),
-
-          // ── Certificates section ─────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.xl, AppSpacing.md, AppSpacing.sm),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width:      AppSpacing.iconLg,
-                      height:     AppSpacing.iconLg,
-                      decoration: AppDecorations.iconCircle(
-                          bg: AppColors.warning.withValues(alpha: 0.12)),
-                      child: const Icon(Icons.workspace_premium_rounded,
-                          color: AppColors.warning,
-                          size:  AppSpacing.iconSm),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text('Certificates',
-                        style: AppTypography.heading(size: 16)),
-                  ],
-                ),
-                Text(
-                  '${certificates.where((c) => c.earned).length}'
-                      ' of ${certificates.length} earned',
-                  style: AppTypography.caption(
-                      color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Column(
-              children: certificates
-                  .map((c) => _CertificateCard(
-                cert:     c,
-                username: username,
-                sessions: ref
-                    .watch(sessionSummariesProvider)
-                    .valueOrNull
-                    ?.where((s) => s.isTraining && s.totalGrade >= 75)
-                    .length ?? 0,
-              ))
-                  .toList(),
-            ),
-          ),
+          for (var i = 0; i < blocks.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+            blocks[i],
+          ],
         ],
       ),
     );
   }
 }
 
-
-
 // ─────────────────────────────────────────────────────────────────────────────
-// Unlock banner
+// Section header
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _UnlockBanner extends StatelessWidget {
-  const _UnlockBanner({required this.achievement});
-  final Achievement achievement;
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, required this.detail, this.icon});
+
+  final String    title;
+  final String    detail;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin:     const EdgeInsets.fromLTRB(
-          AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
-      padding:    const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.sm + AppSpacing.xxs),
-      decoration: AppDecorations.achievementUnlockBanner(),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: Row(
         children: [
-          Text(achievement.emoji,
-              style: const TextStyle(fontSize: AppSpacing.iconMd)),
-          const SizedBox(width: AppSpacing.sm),
+          if (icon != null) ...[
+            Icon(icon, size: AppSpacing.iconSm, color: AppColors.warning),
+            const SizedBox(width: AppSpacing.xs),
+          ],
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${achievement.title} unlocked!',
-                    style: AppTypography.label(
-                        size: 13, color: AppColors.success)),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(achievement.description,
-                    style: AppTypography.caption(
-                        color: AppColors.success
-                            .withValues(alpha: 0.75))),
-              ],
-            ),
+            child: Text(title, style: AppTypography.heading(size: 16)),
           ),
+          Text(detail,
+              style: AppTypography.caption(color: AppColors.textSecondary)),
         ],
       ),
     );
@@ -209,84 +162,96 @@ class _HeroProgressCard extends StatelessWidget {
     required this.unlocked,
     required this.total,
     required this.streak,
-    required this.certificates,
+    required this.latest,
   });
 
-  final int                      unlocked;
-  final int                      total;
-  final int                      streak;
-  final List<CertificateMilestone> certificates;
+  final int          unlocked;
+  final int          total;
+  final int          streak;
+  final Achievement? latest;
 
   @override
   Widget build(BuildContext context) {
     final pct = total == 0 ? 0.0 : unlocked / total;
 
     return Container(
-      margin:  const EdgeInsets.fromLTRB(
-          AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: AppDecorations.card(),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Progress ring
-              _ProgressRing(fraction: pct, unlocked: unlocked, total: total),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(
+            width:  AppSpacing.avatarLg,
+            height: AppSpacing.avatarLg,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                  size: const Size.square(AppSpacing.avatarLg),
+                  painter: _RingPainter(
+                      fraction: pct, color: AppColors.primary),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      _headline(pct),
-                      style: AppTypography.subheading(size: 14),
+                    Text('$unlocked',
+                        style: AppTypography.numericDisplay(
+                            size: 18, color: AppColors.textPrimary)),
+                    Text('of $total',
+                        style: AppTypography.caption(
+                            color: AppColors.textSecondary)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_headline(pct),
+                    style: AppTypography.subheading(size: 14)),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(_subtitle(unlocked, total),
+                    style:
+                        AppTypography.caption(color: AppColors.textSecondary)),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Icon(
+                      streak > 0
+                          ? Icons.local_fire_department_rounded
+                          : Icons.local_fire_department_outlined,
+                      size: AppSpacing.iconXs,
+                      color: streak > 0
+                          ? AppColors.warning
+                          : AppColors.textDisabled,
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
+                    const SizedBox(width: AppSpacing.xxs),
                     Text(
-                      _subtitle(pct, unlocked, total),
-                      style: AppTypography.caption(
-                          color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        _StatPill(
-                          label: streak > 0 ? '$streak streak' : 'No streak',
-                          icon:  streak > 0
-                              ? Icons.local_fire_department_rounded
-                              : Icons.local_fire_department_outlined,
+                      streak > 0
+                          ? 'Current streak: $streak'
+                          : 'No current streak',
+                      style: AppTypography.label(
+                          size: 11,
                           color: streak > 0
                               ? AppColors.warning
-                              : AppColors.textDisabled,
-                        ),
-                      ],
+                              : AppColors.textDisabled),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          // Certificate tier chips
-          Row(
-            children: certificates.map((c) {
-              final isNext = !c.earned &&
-                  certificates
-                      .where((x) => !x.earned)
-                      .first
-                      .id == c.id;
-              return Expanded(
-                child: _TierChip(
-                  cert:   c,
-                  isNext: isNext,
-                ),
-              );
-            }).expand((w) => [w, const SizedBox(width: AppSpacing.xs)]).toList()
-              ..removeLast(),
+                if (latest != null) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    'Latest: ${latest!.emoji} ${latest!.title} · '
+                    '${_fmtDate(latest!.unlockedAt!)}',
+                    style: AppTypography.label(
+                        size: 11, color: AppColors.success),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),
@@ -301,7 +266,7 @@ class _HeroProgressCard extends StatelessWidget {
     return 'All achievements unlocked!';
   }
 
-  String _subtitle(double pct, int u, int t) {
+  String _subtitle(int u, int t) {
     if (u == 0) return 'Complete your first training session to begin';
     if (u == t) return 'You\'ve unlocked every achievement — impressive!';
     return '$u achievements unlocked — keep training consistently';
@@ -309,64 +274,20 @@ class _HeroProgressCard extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Progress ring (custom painter)
+// Progress ring painter — hero ring and badge rings
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _ProgressRing extends StatelessWidget {
-  const _ProgressRing({
-    required this.fraction,
-    required this.unlocked,
-    required this.total,
-  });
-
-  final double fraction;
-  final int    unlocked;
-  final int    total;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width:  64,
-      height: 64,
-      child:  Stack(
-        alignment: Alignment.center,
-        children: [
-          CustomPaint(
-            size: const Size(64, 64),
-            painter: _RingPainter(fraction: fraction),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$unlocked',
-                style: AppTypography.numericDisplay(
-                    size: 18, color: AppColors.textPrimary),
-              ),
-              Text(
-                'of $total',
-                style: AppTypography.caption(
-                    color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.fraction});
+  const _RingPainter({required this.fraction, required this.color});
   final double fraction;
+  final Color  color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const strokeW = 5.0;
+    const strokeW = AppSpacing.achievementRingStroke;
     final center  = Offset(size.width / 2, size.height / 2);
     final radius  = (size.width - strokeW) / 2;
 
-    // Track
     canvas.drawCircle(
       center, radius,
       Paint()
@@ -377,10 +298,8 @@ class _RingPainter extends CustomPainter {
 
     if (fraction <= 0) return;
 
-    // Fill arc
-    final rect = Rect.fromCircle(center: center, radius: radius);
     canvas.drawArc(
-      rect,
+      Rect.fromCircle(center: center, radius: radius),
       -math.pi / 2,
       2 * math.pi * fraction,
       false,
@@ -388,225 +307,306 @@ class _RingPainter extends CustomPainter {
         ..style       = PaintingStyle.stroke
         ..strokeWidth = strokeW
         ..strokeCap   = StrokeCap.round
-        ..color       = AppColors.primary,
+        ..color       = color,
     );
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.fraction != fraction;
+  bool shouldRepaint(_RingPainter old) =>
+      old.fraction != fraction || old.color != color;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tier chip
+// Certificate path — cumulative qualifying sessions per training session,
+// drawn as steps, with the session-count certificates as dashed lines.
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _TierChip extends StatelessWidget {
-  const _TierChip({required this.cert, required this.isNext});
-  final CertificateMilestone cert;
-  final bool                 isNext;
+class _CertificatePathCard extends StatelessWidget {
+  const _CertificatePathCard({required this.training});
+
+  /// Training sessions, oldest first.
+  final List<SessionSummary> training;
+
+  static const _milestoneNames = ['Foundations', 'Competency', 'Proficiency'];
 
   @override
   Widget build(BuildContext context) {
-    final Color bg;
-    final Color textColor;
-    final Color border;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: AppDecorations.card(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Your path to certificates',
+              style: AppTypography.subheading(size: 15)),
+          const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+          if (training.isEmpty)
+            Text('Complete a training session to start your path.',
+                style:
+                    AppTypography.body(size: 13, color: AppColors.textSecondary))
+          else ...[
+            SizedBox(height: AppSpacing.achievementChartH, child: _chart()),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Each step up is a session graded 75% or higher. Reach a '
+              'dashed line to earn that certificate.',
+              style: AppTypography.body(size: 13, color: AppColors.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
-    if (cert.earned) {
-      bg        = AppColors.successBg;
-      textColor = AppColors.success;
-      border    = AppColors.success.withValues(alpha: 0.35);
-    } else if (isNext) {
-      bg        = AppColors.primaryLight;
-      textColor = AppColors.primary;
-      border    = AppColors.primary.withValues(alpha: 0.25);
-    } else {
-      bg        = AppColors.screenBgGrey;
-      textColor = AppColors.textDisabled;
-      border    = AppColors.divider;
+  Widget _chart() {
+    final qualified = [
+      for (final s in training) s.totalGrade >= AppConstants.gradeQualifying,
+    ];
+    var count = 0;
+    final spots = <FlSpot>[const FlSpot(0, 0)];
+    for (var i = 0; i < qualified.length; i++) {
+      if (qualified[i]) count++;
+      spots.add(FlSpot(i + 1.0, count.toDouble()));
     }
 
-    return Container(
-      padding:    const EdgeInsets.symmetric(
-          vertical: AppSpacing.xs + AppSpacing.xxs,
-          horizontal: AppSpacing.xs),
-      decoration: BoxDecoration(
-        color:        bg,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusSm),
-        border:       Border.all(color: border),
-      ),
-      child: Column(
-        children: [
-          Text(cert.earned ? cert.emoji : '🔒',
-              style: TextStyle(
-                  fontSize: 13,
-                  color: cert.earned || isNext ? null : AppColors.textDisabled)),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            cert.title.replaceAll('CPR ', ''),
-            style: AppTypography.caption(color: textColor),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+    const milestones = CertificateService.sessionMilestones;
+    final next = milestones.firstWhere((m) => m > count,
+        orElse: () => milestones.last);
+    final maxY = (math.max(count, next) + 2).toDouble();
+    final n = training.length.toDouble();
+    final yInterval = maxY <= 12 ? 2.0 : 5.0;
+    final xInterval = n <= 10 ? 1.0 : n <= 30 ? 5.0 : 10.0;
+
+    Widget tick(double v, TitleMeta meta, double interval) {
+      final steps = v / interval;
+      if ((steps - steps.round()).abs() > 0.01) return const SizedBox.shrink();
+      return SideTitleWidget(
+        meta: meta,
+        child: Text('${v.toInt()}', style: AppTypography.caption()),
+      );
+    }
+
+    return LineChart(
+      LineChartData(
+        minX: 0,
+        maxX: math.max(n, 1),
+        minY: 0,
+        maxY: maxY,
+        lineTouchData: const LineTouchData(enabled: false),
+        borderData: FlBorderData(show: false),
+        gridData: FlGridData(
+          drawVerticalLine: false,
+          horizontalInterval: yInterval,
+          getDrawingHorizontalLine: (_) => const FlLine(
+            color: AppColors.divider,
+            strokeWidth: AppSpacing.dividerThickness,
           ),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            cert.earned ? 'Earned' : isNext ? 'Next' : 'Locked',
-            style: AppTypography.caption(color: textColor.withValues(alpha: 0.7)),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Stat pill
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _StatPill extends StatelessWidget {
-  const _StatPill({
-    required this.label,
-    required this.icon,
-    required this.color,
-  });
-
-  final String  label;
-  final IconData icon;
-  final Color   color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm, vertical: AppSpacing.xxs + 1),
-      decoration: BoxDecoration(
-        color:        color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(AppSpacing.chipRadius),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: AppSpacing.iconXs, color: color),
-          const SizedBox(width: AppSpacing.xxs),
-          Text(label,
-              style: AppTypography.caption(color: color)),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Achievement row
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _AchievementRow extends StatelessWidget {
-  const _AchievementRow({required this.achievement});
-  final Achievement achievement;
-
-  bool get _isStreak =>
-      achievement.id == 'streak_3' || achievement.id == 'streak_5';
-
-  @override
-  Widget build(BuildContext context) {
-    final bool earned = achievement.unlocked;
-
-    return Container(
-      margin:  const EdgeInsets.only(bottom: AppSpacing.cardSpacing),
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.sm + AppSpacing.xxs),
-      decoration: earned
-          ? AppDecorations.achievementItemEarned(isStreak: _isStreak)
-          : AppDecorations.achievementItemLocked(),
-      child: Row(
-        children: [
-          // Icon box
-          Container(
-            width:  40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: earned
-                  ? (_isStreak
-                  ? AppColors.warning.withValues(alpha: 0.15)
-                  : AppColors.success.withValues(alpha: 0.12))
-                  : AppColors.screenBgGrey,
-              borderRadius:
-              BorderRadius.circular(AppSpacing.cardRadiusSm + 2),
-            ),
-            child: Center(
-              child: Text(
-                earned ? achievement.emoji : '🔒',
-                style: TextStyle(
-                  fontSize: earned ? 20 : 16,
-                  color: earned ? null : AppColors.textDisabled,
+        ),
+        extraLinesData: ExtraLinesData(
+          horizontalLines: [
+            for (var i = 0; i < milestones.length; i++)
+              if (milestones[i] <= maxY)
+                HorizontalLine(
+                  y: milestones[i].toDouble(),
+                  color: AppColors.warning.withValues(alpha: 0.7),
+                  strokeWidth: AppSpacing.dividerThickness,
+                  dashArray: const [4, 4],
+                  label: HorizontalLineLabel(
+                    show: true,
+                    alignment: Alignment.topLeft,
+                    padding: const EdgeInsets.only(
+                        left: AppSpacing.xs, bottom: AppSpacing.xxs),
+                    style: AppTypography.label(
+                        size: 10,
+                        color: count >= milestones[i]
+                            ? AppColors.success
+                            : AppColors.warning),
+                    labelResolver: (_) =>
+                        '${count >= milestones[i] ? '✓ ' : ''}'
+                        '${_milestoneNames[i]} · ${milestones[i]}',
+                  ),
                 ),
+          ],
+        ),
+        titlesData: FlTitlesData(
+          topTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: AppSpacing.guideAxisReserved,
+              interval: yInterval,
+              getTitlesWidget: (v, meta) => tick(v, meta, yInterval),
+            ),
+          ),
+          bottomTitles: AxisTitles(
+            axisNameWidget:
+                Text('training session', style: AppTypography.caption()),
+            axisNameSize: AppSpacing.guideAxisNameSize,
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: AppSpacing.guideAxisReserved,
+              interval: xInterval,
+              getTitlesWidget: (v, meta) =>
+                  v == 0 ? const SizedBox.shrink() : tick(v, meta, xInterval),
+            ),
+          ),
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: spots,
+            isStepLineChart: true,
+            color: AppColors.primary,
+            barWidth: AppSpacing.guideChartLineW,
+            belowBarData: BarAreaData(
+                show: true, color: AppColors.primary.withValues(alpha: 0.08)),
+            dotData: FlDotData(
+              show: training.length <= 30,
+              checkToShowDot: (spot, _) => spot.x > 0,
+              getDotPainter: (spot, _, __, ___) => FlDotCirclePainter(
+                radius: AppSpacing.xxxs,
+                color: qualified[spot.x.toInt() - 1]
+                    ? AppColors.success
+                    : AppColors.textDisabled,
+                strokeWidth: AppSpacing.dividerThickness,
+                strokeColor: AppColors.white,
               ),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+        ],
+      ),
+    );
+  }
+}
 
-          // Text
-          Expanded(
-            child: Column(
+// ─────────────────────────────────────────────────────────────────────────────
+// Badge grid — achievements, 3 per row
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _BadgeGrid extends StatelessWidget {
+  const _BadgeGrid({required this.achievements});
+  final List<Achievement> achievements;
+
+  static const int _perRow = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = (achievements.length / _perRow).ceil();
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm, vertical: AppSpacing.md),
+      decoration: AppDecorations.card(),
+      child: Column(
+        children: [
+          for (var r = 0; r < rows; r++) ...[
+            if (r > 0) const SizedBox(height: AppSpacing.md),
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  achievement.title,
-                  style: AppTypography.label(
-                      size:  13,
-                      color: earned
-                          ? AppColors.textPrimary
-                          : AppColors.textDisabled),
+                for (var c = 0; c < _perRow; c++)
+                  Expanded(
+                    child: r * _perRow + c < achievements.length
+                        ? _Badge(achievement: achievements[r * _perRow + c])
+                        : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.achievement});
+  final Achievement achievement;
+
+  void _showDetails(BuildContext context) {
+    final a = achievement;
+    AppDialogs.showAlert(
+      context,
+      title:     '${a.emoji}  ${a.title}',
+      message:   a.unlocked
+          ? '${a.description}.\n\nUnlocked'
+              '${a.unlockedAt != null ? ' ${_fmtDate(a.unlockedAt!)}' : ''}.'
+          : '${a.description}.\n\nProgress: ${a.progressLabel}',
+      icon:      a.unlocked
+          ? Icons.emoji_events_rounded
+          : Icons.lock_outline_rounded,
+      iconColor: a.unlocked ? AppColors.success : AppColors.textDisabled,
+      iconBg:    a.unlocked ? AppColors.successBg : AppColors.screenBgGrey,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = achievement;
+    final emoji = Text(a.emoji,
+        style: AppTypography.body(
+            size: a.emoji.characters.length > 1 ? 15 : 22));
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _showDetails(context),
+      child: Column(
+        children: [
+          SizedBox.square(
+            dimension: AppSpacing.achievementBadge,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                  size: const Size.square(AppSpacing.achievementBadge),
+                  painter: _RingPainter(
+                    fraction: a.progress,
+                    color: a.unlocked ? AppColors.success : AppColors.primary,
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  achievement.description,
-                  style: AppTypography.caption(
-                      color: earned
-                          ? AppColors.textSecondary
-                          : AppColors.textDisabled),
+                Container(
+                  width:  AppSpacing.achievementBadge - AppSpacing.md,
+                  height: AppSpacing.achievementBadge - AppSpacing.md,
+                  alignment: Alignment.center,
+                  decoration: AppDecorations.iconCircle(
+                      bg: a.unlocked
+                          ? AppColors.successBg
+                          : AppColors.screenBgGrey),
+                  child: a.unlocked
+                      ? emoji
+                      : Opacity(
+                          opacity: 0.45,
+                          child: ColorFiltered(
+                              colorFilter: _greyscale, child: emoji),
+                        ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-
-          // Right indicator
-          if (earned)
-            Container(
-              width:  20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: _isStreak
-                    ? AppColors.warningBg
-                    : AppColors.successBg,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: _isStreak
-                      ? AppColors.warning.withValues(alpha: 0.6)
-                      : AppColors.success.withValues(alpha: 0.6),
-                  width: 1.5,
-                ),
-              ),
-              child: Icon(
-                Icons.check_rounded,
-                size:  12,
-                color: _isStreak ? AppColors.warning : AppColors.success,
-              ),
-            )
-          else
-            Container(
-              width:  20,
-              height: 20,
-              decoration: BoxDecoration(
-                color:  AppColors.screenBgGrey,
-                shape:  BoxShape.circle,
-                border: Border.all(color: AppColors.divider),
-              ),
-              child: const Icon(Icons.lock_outline_rounded,
-                  size: 10, color: AppColors.textDisabled),
+          const SizedBox(height: AppSpacing.xs),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            child: Text(
+              a.title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.label(
+                  size: 11,
+                  color: a.unlocked
+                      ? AppColors.textPrimary
+                      : AppColors.textSecondary),
             ),
+          ),
+          Text(
+            a.unlocked
+                ? (a.unlockedAt != null ? _fmtDate(a.unlockedAt!) : 'Unlocked')
+                : a.progressLabel,
+            textAlign: TextAlign.center,
+            style: AppTypography.caption(
+                color: a.unlocked ? AppColors.success : AppColors.textDisabled),
+          ),
         ],
       ),
     );
@@ -617,21 +617,15 @@ class _AchievementRow extends StatelessWidget {
 // Certificate card
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _CertificateCard extends ConsumerWidget {
-  const _CertificateCard({
-    required this.cert,
-    required this.username,
-    required this.sessions,
-  });
+class _CertificateCard extends StatelessWidget {
+  const _CertificateCard({required this.cert, required this.username});
 
   final CertificateMilestone cert;
   final String               username;
-  final int                  sessions; // qualifying sessions count
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Container(
-      margin:     const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: AppDecorations.certificateCardV2(earned: cert.earned),
       child: Column(
         children: [
@@ -641,31 +635,28 @@ class _CertificateCard extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Medal icon box
                 Container(
-                  width:  48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: cert.earned
+                  width:  AppSpacing.iconXl,
+                  height: AppSpacing.iconXl,
+                  alignment: Alignment.center,
+                  decoration: AppDecorations.iconRounded(
+                    bg: cert.earned
                         ? AppColors.warningBg
                         : AppColors.screenBgGrey,
-                    borderRadius:
-                    BorderRadius.circular(AppSpacing.cardRadiusSm + 2),
+                    radius: AppSpacing.cardRadiusMd,
                   ),
-                  child: Center(
-                    child: Text(
-                      cert.earned ? cert.emoji : '🔒',
-                      style: TextStyle(
-                        fontSize: cert.earned ? 24 : 20,
-                        color: cert.earned
-                            ? null
-                            : AppColors.textDisabled,
-                      ),
-                    ),
-                  ),
+                  child: cert.earned
+                      ? Text(cert.emoji, style: AppTypography.body(size: 24))
+                      : Opacity(
+                          opacity: 0.45,
+                          child: ColorFiltered(
+                            colorFilter: _greyscale,
+                            child: Text(cert.emoji,
+                                style: AppTypography.body(size: 22)),
+                          ),
+                        ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -676,22 +667,19 @@ class _CertificateCard extends ConsumerWidget {
                           size:  14,
                           color: cert.earned
                               ? AppColors.textPrimary
-                              : AppColors.textDisabled,
+                              : AppColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xxs),
                       Text(
                         cert.subtitle,
                         style: AppTypography.caption(
-                          color: cert.earned
-                              ? AppColors.textSecondary
-                              : AppColors.textDisabled,
-                        ),
+                            color: AppColors.textSecondary),
                       ),
                       if (cert.earned && cert.earnedDate != null) ...[
                         const SizedBox(height: AppSpacing.xxs),
                         Text(
-                          'Earned ${_formatDate(cert.earnedDate!)}',
+                          'Earned ${_fmtDate(cert.earnedDate!)}',
                           style: AppTypography.caption(
                               color: AppColors.warning),
                         ),
@@ -703,105 +691,80 @@ class _CertificateCard extends ConsumerWidget {
             ),
           ),
 
-          // Footer
+          // Footer — progress while locked, download once earned
           Container(
             decoration: cert.earned
                 ? AppDecorations.certFooterEarned()
                 : AppDecorations.certFooterLocked(),
             padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical:   AppSpacing.sm),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    cert.earned
-                        ? 'Certificate ready to download'
-                        : _progressHint(),
-                    style: AppTypography.caption(
-                      color: cert.earned
-                          ? AppColors.warning
-                          : AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                if (cert.earned)
-                  GestureDetector(
-                    onTap: () async {
-                      final ok = await ExportService.exportCertificate(
-                        username:  username,
-                        milestone: cert,
-                      );
-                      if (!ok && context.mounted) {
-                        UIHelper.showError(
-                            context, 'Could not generate certificate.');
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical:   AppSpacing.xs,
-                      ),
-                      decoration: AppDecorations.chip(
-                        color: AppColors.warning,
-                        bg:    AppColors.warning.withValues(alpha: 0.12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.download_rounded,
-                              size:  12,
-                              color: AppColors.warning),
-                          const SizedBox(width: AppSpacing.xxs),
-                          Text('Download PDF',
-                              style: AppTypography.badge(
-                                  size:  11,
-                                  color: AppColors.warning)),
-                        ],
-                      ),
-                    ),
-                  )
-                else
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.lock_outline_rounded,
-                          size:  12,
-                          color: AppColors.textDisabled),
-                      const SizedBox(width: AppSpacing.xxs),
-                      Text('Locked',
-                          style: AppTypography.caption(
-                              color: AppColors.textDisabled)),
-                    ],
-                  ),
-              ],
-            ),
+                horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            child: cert.earned ? _download(context) : _progress(),
           ),
         ],
       ),
     );
   }
 
-  String _progressHint() {
-    switch (cert.id) {
-      case 'competency':
-        return '$sessions of 10 qualifying sessions completed';
-      case 'proficiency':
-        return '$sessions of 20 qualifying sessions completed';
-      case 'excellence':
-        return 'Aim for 90%+ in your next session';
-      case 'all_round':
-        return 'Try a Pediatric or No-Feedback session next';
-      default:
-        return cert.subtitle;
-    }
+  Widget _progress() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppSpacing.chipRadius),
+          child: LinearProgressIndicator(
+            value: cert.progress,
+            minHeight: AppSpacing.achievementProgressH,
+            backgroundColor: AppColors.divider,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(cert.progressLabel,
+            style: AppTypography.caption(color: AppColors.textSecondary)),
+      ],
+    );
   }
 
-  String _formatDate(DateTime d) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  Widget _download(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text('Certificate ready to download',
+              style: AppTypography.caption(color: AppColors.warning)),
+        ),
+        GestureDetector(
+          onTap: () async {
+            final ok = await ExportService.exportCertificate(
+              username:  username,
+              milestone: cert,
+            );
+            if (!ok && context.mounted) {
+              UIHelper.showError(context, 'Could not generate certificate.');
+            }
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical:   AppSpacing.xs,
+            ),
+            decoration: AppDecorations.chip(
+              color: AppColors.warning,
+              bg:    AppColors.warning.withValues(alpha: 0.12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.download_rounded,
+                    size: AppSpacing.iconXxs, color: AppColors.warning),
+                const SizedBox(width: AppSpacing.xxs),
+                Text('Download PDF',
+                    style: AppTypography.badge(
+                        size: 11, color: AppColors.warning)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

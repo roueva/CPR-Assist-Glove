@@ -139,6 +139,12 @@ flutter:
     - assets/icons/guide/hub_pediatric.png
     - assets/icons/guide/hub_recovery.png
     - assets/icons/guide/detail_hand_placement.png
+    - assets/icons/guide/guide_posture.jpg
+    - assets/icons/guide/guide_airway.jpg
+    - assets/icons/guide/guide_infant.jpg
+    - assets/icons/guide/guide_child_breath.jpg
+    - assets/icons/guide/guide_recovery.jpg
+    - assets/icons/guide/guide_aed.jpg
     - assets/map_style.json
     - assets/icons/AEDs.png
     - assets/icons/AEDs_c.png

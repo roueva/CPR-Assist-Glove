@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'package:cpr_assist/core/core.dart';
+import 'package:cpr_assist/features/guide/widgets/guide_visuals.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // QuizScreen — CPR Knowledge Quiz
 //
-// 10 multiple-choice questions covering AHA/ERC 2020 guidelines.
+// 10 multiple-choice questions on ERC 2025 basic life support.
 // No login required. No backend. Self-contained.
+// After each answer the explanation shows the matching guide visual
+// (guide_visuals.dart), so the quiz and the guide teach the same picture.
 // Entry point: Guide screen hero "Test your knowledge" button.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -22,19 +25,22 @@ class _QuizScreenState extends State<QuizScreen> {
   int  _score    = 0;
   int? _selected; // index of tapped answer, null = not yet answered
   bool _finished = false;
+  final List<bool> _results = []; // per answered question, true = correct
 
   static const _questions = [
     _Question(
       question: 'What is the correct compression depth for adult CPR?',
       options:  ['2–3 cm', '3–4 cm', '5–6 cm', '7–8 cm'],
       correct:  2,
-      explanation: 'AHA/ERC 2020: compress at least 5 cm (2 inches) but no more than 6 cm (2.4 inches) in adults.',
+      explanation: 'ERC 2025: compress at least 5 cm but no more than 6 cm in adults.',
+      visual: GuideCompressionWaveChart(),
     ),
     _Question(
       question: 'What is the target compression rate for adult CPR?',
       options:  ['60–80 per minute', '80–100 per minute', '100–120 per minute', '120–140 per minute'],
       correct:  2,
-      explanation: 'AHA/ERC 2020: 100–120 compressions per minute is the recommended rate.',
+      explanation: 'ERC 2025: 100–120 compressions per minute is the recommended rate.',
+      visual: GuideRateScale(),
     ),
     _Question(
       question: 'What does full chest recoil mean?',
@@ -46,12 +52,14 @@ class _QuizScreenState extends State<QuizScreen> {
       ],
       correct:  1,
       explanation: 'Full recoil allows the heart to refill with blood between compressions. Leaning on the chest reduces cardiac output.',
+      visual: GuideCompressionWaveChart(),
     ),
     _Question(
       question: 'What is the standard compression-to-ventilation ratio for a single adult rescuer?',
       options:  ['15:1', '15:2', '30:1', '30:2'],
       correct:  3,
-      explanation: 'AHA/ERC 2020: 30 compressions followed by 2 rescue breaths for a single adult rescuer.',
+      explanation: 'ERC 2025: 30 compressions followed by 2 rescue breaths for a single adult rescuer.',
+      visual: GuideCycleStrip(),
     ),
     _Question(
       question: 'Where should you place your hands for adult chest compressions?',
@@ -63,12 +71,14 @@ class _QuizScreenState extends State<QuizScreen> {
       ],
       correct:  1,
       explanation: 'Place the heel of one hand on the lower half of the sternum (breastbone), in the centre of the chest.',
+      visual: _QuizImage('assets/icons/guide/detail_hand_placement.png'),
     ),
     _Question(
       question: 'What is the correct compression depth for infant CPR?',
       options:  ['1–2 cm', '2–3 cm', '4–5 cm', '5–6 cm'],
       correct:  2,
-      explanation: 'AHA/ERC 2020: For infants, compress approximately 4 cm (1.5 inches) — about one-third of the chest depth.',
+      explanation: 'ERC 2025: for infants, compress about 4 cm, at least one third of the chest depth.',
+      visual: GuideDepthByAgeChart(),
     ),
     _Question(
       question: 'What is Hands-On Time (Chest Compression Fraction)?',
@@ -91,6 +101,7 @@ class _QuizScreenState extends State<QuizScreen> {
       ],
       correct:  1,
       explanation: 'Every minute without defibrillation reduces survival by ~10%. Use the AED as soon as it is available.',
+      visual: GuideSurvivalChart(),
     ),
     _Question(
       question: 'How long should each rescue breath take?',
@@ -108,6 +119,7 @@ class _QuizScreenState extends State<QuizScreen> {
       ],
       correct:  2,
       explanation: 'Always ensure scene safety first. Then check responsiveness (tap and shout). Only then call for help and begin CPR.',
+      visual: GuideDecisionFlow(),
     ),
   ];
 
@@ -117,6 +129,7 @@ class _QuizScreenState extends State<QuizScreen> {
     setState(() {
       _selected = index;
       if (correct) _score++;
+      _results.add(correct);
     });
   }
 
@@ -137,6 +150,7 @@ class _QuizScreenState extends State<QuizScreen> {
       _score    = 0;
       _selected = null;
       _finished = false;
+      _results.clear();
     });
   }
 
@@ -176,7 +190,7 @@ class _QuizScreenState extends State<QuizScreen> {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.md, AppSpacing.md, AppSpacing.md,
-        AppSpacing.md + MediaQuery.paddingOf(context).bottom,
+        AppSpacing.md + context.safeBottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,20 +349,29 @@ class _QuizScreenState extends State<QuizScreen> {
             Container(
               width:   double.infinity,
               padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: AppDecorations.tintedCard(),
-              child: Row(
+              decoration: AppDecorations.card(),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline_rounded,
-                      size: AppSpacing.iconSm, color: AppColors.primary),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      q.explanation,
-                      style: AppTypography.body(
-                          size: 13, color: AppColors.textSecondary),
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.info_outline_rounded,
+                          size: AppSpacing.iconSm, color: AppColors.primary),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          q.explanation,
+                          style: AppTypography.body(
+                              size: 13, color: AppColors.textSecondary),
+                        ),
+                      ),
+                    ],
                   ),
+                  if (q.visual != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    q.visual!,
+                  ],
                 ],
               ),
             ),
@@ -398,7 +421,7 @@ class _QuizScreenState extends State<QuizScreen> {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.md, AppSpacing.md, AppSpacing.md,
-        AppSpacing.md + MediaQuery.paddingOf(context).bottom,
+        AppSpacing.md + context.safeBottom,
       ),
       child: Column(
         children: [
@@ -451,6 +474,45 @@ class _QuizScreenState extends State<QuizScreen> {
                   '${(pct * 100).round()}% correct',
                   style: AppTypography.body(
                       color: AppColors.textOnDark.withValues(alpha: 0.75)),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: AppSpacing.md),
+
+          // Per-question strip — which ones were right
+          Container(
+            width:   double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: AppDecorations.card(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Your answers',
+                    style: AppTypography.subheading(size: 14)),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    for (var i = 0; i < _results.length; i++)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Icon(
+                              _results[i]
+                                  ? Icons.check_circle_rounded
+                                  : Icons.cancel_rounded,
+                              size:  AppSpacing.iconMd,
+                              color: _results[i]
+                                  ? AppColors.success
+                                  : AppColors.error,
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text('${i + 1}', style: AppTypography.caption()),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -536,11 +598,30 @@ class _Question {
   final List<String> options;
   final int          correct;
   final String       explanation;
+  final Widget?      visual; // guide figure shown with the explanation
 
   const _Question({
     required this.question,
     required this.options,
     required this.correct,
     required this.explanation,
+    this.visual,
   });
+}
+
+/// Guide illustration inside a quiz explanation.
+class _QuizImage extends StatelessWidget {
+  final String assetPath;
+
+  const _QuizImage(this.assetPath);
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      assetPath,
+      height: AppSpacing.guideHubSmH + AppSpacing.xl,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    );
+  }
 }

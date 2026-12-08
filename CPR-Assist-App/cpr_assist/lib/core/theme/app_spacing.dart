@@ -90,6 +90,23 @@ class AppSpacing {
   static const double guideSchematicPadW   =  44.0;  // AED schematic pad rectangle width
   static const double guideSchematicPadH   =  32.0;  // AED schematic pad rectangle height
   static const double guideSchematicLabelSize = 13.0; // AED schematic pad label font size
+  static const double guideChartH          = 180.0;  // fl_chart plot height in guide figures
+  static const double guideFigureImageH    = 200.0;  // illustration inside a guide figure card
+  static const double guideAxisReserved    =  28.0;  // reserved size for chart axis tick labels
+  static const double guideAxisNameSize    =  18.0;  // reserved size for chart axis names
+  static const double guideChartLineW      =   2.5;  // line width for guide chart series
+  static const double guideBarW            =  36.0;  // bar width in the depth-by-age chart
+  static const double guideCycleStripH     =  40.0;  // 30:2 cycle strip height
+  static const double guideCycleTickW      =   1.5;  // gap between compression ticks in the cycle strip
+  static const double guideFlowArrowH      =  18.0;  // connector arrow between flowchart nodes
+  static const double guideChildFigureW    = 110.0;  // each torso in the child front/back pad diagram
+  static const double guideAdultFigureW    = 170.0;  // adult torso in the pad diagram
+
+  // ── Achievements screen ─────────────────────────────────────────────────────
+  static const double achievementBadge       = 60.0;  // badge circle incl. progress ring
+  static const double achievementRingStroke  =  4.0;  // progress ring stroke (badge + hero)
+  static const double achievementProgressH   =  6.0;  // certificate progress bar height
+  static const double achievementChartH      = 170.0; // certificate path chart height
 
   // ═══════════════════════════════════════════════════════
   // TOUCH TARGETS (WCAG / accessibility)
