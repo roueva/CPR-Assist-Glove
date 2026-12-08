@@ -9,11 +9,17 @@ import 'package:flutter/material.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 class Achievement {
-  final String id;
-  final String title;
-  final String description;
-  final String emoji;
-  final bool   unlocked;
+  final String    id;
+  final String    title;
+  final String    description;
+  final String    emoji;
+  final bool      unlocked;
+  /// Date of the session that unlocked it; null while locked.
+  final DateTime? unlockedAt;
+  /// 0–1 progress toward unlocking (1 once unlocked).
+  final double    progress;
+  /// Short progress text for locked achievements, e.g. "3 / 5".
+  final String    progressLabel;
 
   const Achievement({
     required this.id,
@@ -21,6 +27,9 @@ class Achievement {
     required this.description,
     required this.emoji,
     required this.unlocked,
+    this.unlockedAt,
+    this.progress = 0,
+    this.progressLabel = '',
   });
 }
 
@@ -28,114 +37,138 @@ class AchievementService {
   AchievementService._();
 
   static List<Achievement> compute(List<SessionSummary> sessions) {
-    final training = sessions.where((s) => s.isTraining).toList();
-    final goodSessions = training.where((s) => s.totalGrade >= 75).toList();
-    final totalCompressions =
-    sessions.fold<int>(0, (sum, s) => sum + s.compressionCount);
+    // Oldest first, so the n-th matching session is the one that unlocked a
+    // count-based achievement.
+    final chrono = [...sessions]
+      ..sort((a, b) => (a.sessionStart ?? DateTime(0))
+          .compareTo(b.sessionStart ?? DateTime(0)));
+    final training = chrono.where((s) => s.isTraining).toList();
+    final good = training
+        .where((s) => s.totalGrade >= AppConstants.gradeQualifying)
+        .toList();
 
-    // Consecutive streak (newest-first, sessions already sorted that way)
-    int streak = 0;
+    DateTime? nth(List<SessionSummary> list, int n) =>
+        list.length >= n ? list[n - 1].sessionStart : null;
+    DateTime? first(bool Function(SessionSummary) test) =>
+        training.where(test).firstOrNull?.sessionStart;
+
+    // Longest run of consecutive qualifying sessions ever, and when the run
+    // first reached 3 and 5. Achievements stay unlocked after a bad session.
+    int run = 0, bestRun = 0;
+    DateTime? streak3At, streak5At;
     for (final s in training) {
-      if (s.totalGrade >= 75) {
-        streak++;
-      } else {
-        break;
-      }
+      run = s.totalGrade >= AppConstants.gradeQualifying ? run + 1 : 0;
+      if (run > bestRun) bestRun = run;
+      if (run == 3) streak3At ??= s.sessionStart;
+      if (run == 5) streak5At ??= s.sessionStart;
+    }
+
+    // Compressions count every session (emergency included), as before.
+    int total = 0;
+    DateTime? comp500At, comp2000At;
+    for (final s in chrono) {
+      total += s.compressionCount;
+      if (total >= 500) comp500At ??= s.sessionStart;
+      if (total >= 2000) comp2000At ??= s.sessionStart;
     }
 
     final bestGrade = training.isEmpty
         ? 0.0
         : training.map((s) => s.totalGrade).reduce((a, b) => a > b ? a : b);
 
-    final hasAdult      = training.any((s) => s.scenario == 'standard_adult');
-    final hasPediatric  = training.any((s) => s.scenario == 'pediatric');
-    final hasNoFeedback = training.any((s) => s.isNoFeedback);
+    // Same definitions as the All-Round certificate.
+    bool isAdult(SessionSummary s) =>
+        s.scenario == 'standard_adult' && !s.isNoFeedback;
+    bool isPediatric(SessionSummary s) => s.scenario == 'pediatric';
+    bool isNoFeedback(SessionSummary s) => s.isNoFeedback;
+
+    final scenarioFirsts = [
+      first(isAdult),
+      first(isPediatric),
+      first(isNoFeedback),
+    ];
+    final scenariosDone = scenarioFirsts.whereType<DateTime>().length;
+    final allScenariosAt = scenariosDone == 3
+        ? scenarioFirsts.whereType<DateTime>().reduce((a, b) => a.isAfter(b) ? a : b)
+        : null;
+
+    Achievement count(String id, String title, String description,
+        String emoji, int have, int need, DateTime? at) {
+      final done = have >= need;
+      return Achievement(
+        id:            id,
+        title:         title,
+        description:   description,
+        emoji:         emoji,
+        unlocked:      done,
+        unlockedAt:    done ? at : null,
+        progress:      need == 0 ? 1 : (have / need).clamp(0.0, 1.0),
+        progressLabel: '${have.clamp(0, need)} / $need',
+      );
+    }
+
+    Achievement once(String id, String title, String description,
+        String emoji, DateTime? at, {required bool done}) {
+      return Achievement(
+        id:            id,
+        title:         title,
+        description:   description,
+        emoji:         emoji,
+        unlocked:      done,
+        unlockedAt:    at,
+        progress:      done ? 1 : 0,
+        progressLabel: done ? '' : 'Not yet',
+      );
+    }
+
+    final perfect = bestGrade >= AppConstants.gradeExcellent;
 
     return [
+      count('first_session', 'First Response',
+          'Complete your first training session', '🏁',
+          training.length, 1, nth(training, 1)),
+      count('first_good', 'Good Technique',
+          'Score 75% or higher in a training session', '✅',
+          good.length, 1, nth(good, 1)),
+      count('five_sessions', 'Regular Rescuer',
+          'Complete 5 training sessions', '💪',
+          training.length, 5, nth(training, 5)),
+      count('ten_sessions', 'Dedicated Trainer',
+          'Complete 10 training sessions', '🎯',
+          training.length, 10, nth(training, 10)),
       Achievement(
-        id:          'first_session',
-        title:       'First Response',
-        description: 'Complete your first training session',
-        emoji:       '🏁',
-        unlocked:    training.isNotEmpty,
+        id:            'perfect_score',
+        title:         'Perfect Technique',
+        description:   'Score 90% or higher in a training session',
+        emoji:         '⭐',
+        unlocked:      perfect,
+        unlockedAt:    perfect
+            ? first((s) => s.totalGrade >= AppConstants.gradeExcellent)
+            : null,
+        progress:      (bestGrade / AppConstants.gradeExcellent).clamp(0.0, 1.0),
+        progressLabel: 'Best ${bestGrade.round()}%',
       ),
-      Achievement(
-        id:          'first_good',
-        title:       'Good Technique',
-        description: 'Score 75% or higher in a training session',
-        emoji:       '✅',
-        unlocked:    goodSessions.isNotEmpty,
-      ),
-      Achievement(
-        id:          'five_sessions',
-        title:       'Regular Rescuer',
-        description: 'Complete 5 training sessions',
-        emoji:       '💪',
-        unlocked:    training.length >= 5,
-      ),
-      Achievement(
-        id:          'ten_sessions',
-        title:       'Dedicated Trainer',
-        description: 'Complete 10 training sessions',
-        emoji:       '🎯',
-        unlocked:    training.length >= 10,
-      ),
-      Achievement(
-        id:          'perfect_score',
-        title:       'Perfect Technique',
-        description: 'Score 90% or higher in a training session',
-        emoji:       '⭐',
-        unlocked:    bestGrade >= 90,
-      ),
-      Achievement(
-        id:          'streak_3',
-        title:       'Hat Trick',
-        description: '3 consecutive sessions with grade ≥ 75%',
-        emoji:       '🔥',
-        unlocked:    streak >= 3,
-      ),
-      Achievement(
-        id:          'streak_5',
-        title:       'On Fire',
-        description: '5 consecutive sessions with grade ≥ 75%',
-        emoji:       '🔥🔥',
-        unlocked:    streak >= 5,
-      ),
-      Achievement(
-        id:          'compressions_500',
-        title:       'Chest Press Beginner',
-        description: 'Perform 500 total compressions',
-        emoji:       '🫀',
-        unlocked:    totalCompressions >= 500,
-      ),
-      Achievement(
-        id:          'compressions_2000',
-        title:       'Chest Press Pro',
-        description: 'Perform 2,000 total compressions',
-        emoji:       '💗',
-        unlocked:    totalCompressions >= 2000,
-      ),
-      Achievement(
-        id:          'pediatric_trained',
-        title:       'Child Saver',
-        description: 'Complete a Pediatric scenario session',
-        emoji:       '👶',
-        unlocked:    hasPediatric,
-      ),
-      Achievement(
-        id:          'nofeedback_trained',
-        title:       'Blind Trust',
-        description: 'Complete a No-Feedback training session',
-        emoji:       '🙈',
-        unlocked:    hasNoFeedback,
-      ),
-      Achievement(
-        id:          'all_scenarios',
-        title:       'All-Round Rescuer',
-        description: 'Train in Adult, Pediatric, and No-Feedback modes',
-        emoji:       '🌟',
-        unlocked:    hasAdult && hasPediatric && hasNoFeedback,
-      ),
+      count('streak_3', 'Hat Trick',
+          '3 consecutive sessions with grade ≥ 75%', '🔥',
+          bestRun, 3, streak3At),
+      count('streak_5', 'On Fire',
+          '5 consecutive sessions with grade ≥ 75%', '🔥🔥',
+          bestRun, 5, streak5At),
+      count('compressions_500', 'Chest Press Beginner',
+          'Perform 500 total compressions', '🫀',
+          total, 500, comp500At),
+      count('compressions_2000', 'Chest Press Pro',
+          'Perform 2,000 total compressions', '💗',
+          total, 2000, comp2000At),
+      once('pediatric_trained', 'Child Saver',
+          'Complete a Pediatric scenario session', '👶',
+          first(isPediatric), done: training.any(isPediatric)),
+      once('nofeedback_trained', 'Blind Trust',
+          'Complete a No-Feedback training session', '🙈',
+          first(isNoFeedback), done: training.any(isNoFeedback)),
+      count('all_scenarios', 'All-Round Rescuer',
+          'Train in Adult, Pediatric, and No-Feedback modes', '🌟',
+          scenariosDone, 3, allScenariosAt),
     ];
   }
 // ── Level helpers ─────────────────────────────────────────────────────────

@@ -668,6 +668,21 @@ class AppDecorations {
     borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLg),
   );
 
+  /// Guide flowchart node — white with a strong border for decision steps,
+  /// light tint with a soft border for action steps.
+  static BoxDecoration guideFlowNode({
+    required Color color,
+    bool question = false,
+  }) =>
+      BoxDecoration(
+        color: question ? AppColors.white : color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusMd),
+        border: Border.all(
+          color: color.withValues(alpha: question ? 0.6 : 0.25),
+          width: question ? 1.5 : 1,
+        ),
+      );
+
   /// Colored dot — used for bullet points in guide lists.
   static BoxDecoration dot(Color c) => BoxDecoration(
     color: c,

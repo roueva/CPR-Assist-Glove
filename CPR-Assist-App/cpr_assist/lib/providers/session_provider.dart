@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cpr_assist/core/core.dart';
 
 import '../features/training/screens/session_service.dart';
 import '../features/training/services/achievement_service.dart';
@@ -98,7 +99,7 @@ final currentStreakProvider = Provider<int>((ref) {
   final training = summaries.where((s) => s.isTraining).toList();
   int streak = 0;
   for (final s in training) {
-    if (s.totalGrade >= 75) {
+    if (s.totalGrade >= AppConstants.gradeQualifying) {
       streak++;
     } else {
       break;

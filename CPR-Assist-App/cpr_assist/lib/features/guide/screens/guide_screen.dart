@@ -1,6 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:cpr_assist/features/guide/screens/quiz_screen.dart';
+import 'package:cpr_assist/features/guide/widgets/guide_visuals.dart';
 import 'package:flutter/material.dart';
 import 'package:cpr_assist/core/core.dart';
 
@@ -10,34 +9,38 @@ import 'package:cpr_assist/core/core.dart';
 // Hub-and-detail CPR reference. No login required.
 //
 // Structure:
-//   GuideScreen                     ← hub with chain-of-survival banner + 5 cards
+//   GuideScreen                     ← hub with chain-of-survival banner + cards
+//   _ChainOfSurvivalScreen          ← chain image · survival chart · 4 links
 //   _GuideDetailScreen              ← single-scroll pushed-screen shell
 //   _GuideTabbedDetailScreen        ← tabbed pushed-screen shell (dense hubs)
 //   _CompressionsDetailScreen       ← tabbed: hands · rate & depth · breathing
 //   _AedDetailScreen                ← tabbed: use it · pads · special cases
-//   _QuickStepsDetailScreen         ← 8-step sequential checklist
-//   _SpecialSituationsDetailScreen  ← pediatric table + drowning/pregnancy/
-//                                      overdose/hypothermia situation cards
-//   _StopRecoveryDetailScreen       ← stop criteria + recovery position
+//   _QuickStepsDetailScreen         ← decision flowchart
+//   _SpecialSituationsDetailScreen  ← children (photos, depth chart, changes)
+//                                      + drowning/pregnancy/overdose/hypothermia
+//   _StopRecoveryDetailScreen       ← fatigue chart · when to stop · recovery
 //
-// Shared widgets (reused across detail screens):
-//   _PhotoCard          ← image with gradient caption overlay
-//   _SectionCard        ← white card with title row + children
-//   _InfoBanner         ← blue info row
-//   _WarnBanner         ← orange warning row
-//   _SuccessBanner      ← green note row
-//   _BulletList         ← dot bullets
-//   _StepRailList       ← numbered step rail (used for CPR steps + AED steps)
-//   _ChainStepList       ← connected timeline rail (chain of survival links)
-//   _RateGaugeBar       ← 100–120 /min gauge
-//   _DepthGaugeBar      ← 5–6 cm depth gauge
-//   _RatioBox           ← 30 : 2 large-number display
-//   _StatTilePair       ← two big-number tiles side by side
-//   _SituationCard      ← icon + title + one-line scannable call-out
-//   _PadPlacementSVG    ← torso + pad schematic
-//   _PediatricTable     ← adult vs infant vs child comparison
-//   _WhenToStopCard     ← keep-going / stop-when two-column comparison
+// Detail screens are built from figure cards: one visual (chart, diagram or
+// illustration) with a title, a short caption and an optional source line.
+// Charts and diagrams live in guide_visuals.dart. Image credits for the
+// Commons illustrations are in assets/icons/guide/CREDITS.md.
+//
+// Shared widgets:
+//   _Figure         ← white card: title · visual · caption · extras · source
+//   _FigureImage    ← illustration with its credit line underneath
+//   _Steps          ← short numbered list inside a figure
+//   _IconList       ← icon + title + one-line note rows, divided
+//   _Note           ← unboxed icon + sentence between figures
+//   _AedStepsGrid   ← six AED pictogram steps, 3 × 2
+//   _ChainStepList  ← chain-of-survival timeline rail
+//   _WhenToStopCard ← keep-going / stop-when two-column comparison
 // ─────────────────────────────────────────────────────────────────────────────
+
+// Credit lines shown under each Commons illustration.
+const String _creditBlausen = 'BruceBlaus · CC BY-SA 4.0';
+const String _creditRama = 'Rama · CC BY-SA 3.0 FR';
+const String _creditAed = 'GoTheMean · CC0';
+const String _sourceErc = 'Source: ERC Guidelines 2025';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // GuideScreen — hub
@@ -49,7 +52,7 @@ class GuideScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final bottomPad = context.safeBottom;
 
     return Scaffold(
       backgroundColor: AppColors.screenBgGrey,
@@ -159,209 +162,6 @@ class GuideScreen extends StatelessWidget {
                   onTap: () => context.push(const QuizScreen()),
                 ),
               ]),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChainOfSurvivalScreen extends StatelessWidget {
-  const _ChainOfSurvivalScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _GuideDetailScreen(
-      title: 'Chain of survival',
-      accentColor: AppColors.primary,
-      children: [
-        _ChainRow(),
-        SizedBox(height: AppSpacing.sm),
-        _InfoBanner(
-          text: 'Every minute without CPR reduces survival by ~10%...',
-        ),
-        SizedBox(height: AppSpacing.sm),
-        _ChainStepList(steps: [
-          _ChainStepData(
-            color: AppColors.warning,
-            icon: Icons.phone_in_talk_rounded,
-            title: 'Prevention & early recognition',
-            goal: 'Prevent or detect cardiac arrest early',
-            timeTarget: 'Before and within the first 1–2 minutes',
-            points: [
-              'Learn CPR and keep your skills current',
-              'Recognise warning signs: chest pain, breathlessness, collapse',
-              'If unresponsive and not breathing normally — treat as cardiac arrest',
-              'Call 112 immediately, put on speakerphone, start CPR',
-              'Delegate: "You — call 112. You — get the AED"',
-            ],
-          ),
-          _ChainStepData(
-            color: AppColors.primary,
-            icon: Icons.favorite_rounded,
-            title: 'Early CPR & defibrillation',
-            goal: 'Preserve brain & restart the heart',
-            timeTarget: 'Start within 2–3 minutes of collapse',
-            points: [
-              '30 chest compressions at 100–120 /min, 5–6 cm deep',
-              'Full chest recoil between compressions',
-              '2 rescue breaths after every 30 compressions',
-              'Use AED as soon as it arrives — do not pause CPR to wait for it',
-              'Do not pause CPR until the AED is attached and ready to analyse',
-              'Each minute of delay to defibrillation reduces survival ~10%',
-            ],
-          ),
-          _ChainStepData(
-            color: AppColors.emergency,
-            icon: Icons.local_hospital_rounded,
-            title: 'Advanced & post resuscitation care',
-            goal: 'Optimise brain & heart function',
-            timeTarget: 'From EMS arrival onward',
-            points: [
-              'EMS takes over with advanced airway and IV medications',
-              'Targeted temperature management may be used after ROSC',
-              'Coronary angiography if cardiac cause suspected',
-            ],
-          ),
-          _ChainStepData(
-            color: AppColors.success,
-            icon: Icons.self_improvement_rounded,
-            title: 'Survival & recovery',
-            goal: 'Restore quality of life',
-            timeTarget: 'Hours to months after the event',
-            points: [
-              'Neurological and cardiac rehabilitation begins in ICU',
-              'Cognitive, physical, and emotional recovery may take months',
-              'Psychological support for both survivor and bystander rescuers',
-              'Many survivors return to normal daily activities with proper follow-up',
-            ],
-          ),
-        ]),
-        SizedBox(height: AppSpacing.sm),
-        _InfoBanner(
-          text: 'Source: European Resuscitation Council Guidelines 2025',
-          icon: Icons.menu_book_outlined,
-        ),
-      ],
-    );
-  }
-}
-
-class _ChainStepData {
-  final Color color;
-  final IconData icon;
-  final String title;
-  final String goal;
-  final String timeTarget;
-  final List<String> points;
-
-  const _ChainStepData({
-    required this.color,
-    required this.icon,
-    required this.title,
-    required this.goal,
-    required this.timeTarget,
-    required this.points,
-  });
-}
-
-/// A connected vertical timeline — each link's icon circle joined to the
-/// next by a rail line, reusing the _StepRailRow visual so the four links
-/// read as one chain instead of four floating cards.
-class _ChainStepList extends StatelessWidget {
-  final List<_ChainStepData> steps;
-
-  const _ChainStepList({required this.steps});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var i = 0; i < steps.length; i++)
-          _ChainStepRow(data: steps[i], isLast: i == steps.length - 1),
-      ],
-    );
-  }
-}
-
-class _ChainStepRow extends StatelessWidget {
-  final _ChainStepData data;
-  final bool isLast;
-
-  const _ChainStepRow({required this.data, required this.isLast});
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: AppSpacing.guideStepRail,
-            child: Column(
-              children: [
-                Container(
-                  width: AppSpacing.guideChainIcon,
-                  height: AppSpacing.guideChainIcon,
-                  decoration: AppDecorations.iconCircle(bg: data.color),
-                  child: Icon(data.icon,
-                      size: AppSpacing.iconSm, color: AppColors.textOnDark),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Center(
-                      child: Container(
-                        width: 1.5,
-                        color: data.color.withValues(alpha: 0.25),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.cardPadding),
-                decoration: AppDecorations.card(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(data.title,
-                        style: AppTypography.bodyMedium(
-                            size: 14, color: AppColors.textPrimary)),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Row(
-                      children: [
-                        Icon(Icons.flag_outlined, size: 11, color: data.color),
-                        const SizedBox(width: AppSpacing.xxs),
-                        Expanded(
-                          child: Text(data.goal,
-                              style: AppTypography.label(
-                                  size: 11, color: data.color)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
-                      children: [
-                        const Icon(Icons.schedule_rounded,
-                            size: 11, color: AppColors.textSecondary),
-                        const SizedBox(width: AppSpacing.xxs),
-                        Text(data.timeTarget,
-                            style: AppTypography.body(
-                                size: 11, color: AppColors.textSecondary)),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _BulletList(color: data.color, items: data.points),
-                  ],
-                ),
-              ),
             ),
           ),
         ],
@@ -589,8 +389,6 @@ class _GuideDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottomPad = MediaQuery.paddingOf(context).bottom;
-
     return Scaffold(
       backgroundColor: AppColors.screenBgGrey,
       appBar: AppBar(
@@ -615,11 +413,8 @@ class _GuideDetailScreen extends StatelessWidget {
               margin: const EdgeInsets.only(
                   left: AppSpacing.xxl + AppSpacing.xxl,
                   bottom: AppSpacing.xxs),
-              decoration: BoxDecoration(
-                color: accentColor,
-                borderRadius:
-                BorderRadius.circular(AppSpacing.chipRadius),
-              ),
+              decoration: AppDecorations.pill(
+                  bg: accentColor, radius: AppSpacing.chipRadius),
             ),
           ),
         ),
@@ -629,13 +424,21 @@ class _GuideDetailScreen extends StatelessWidget {
           top: AppSpacing.sm,
           left: AppSpacing.md,
           right: AppSpacing.md,
-          bottom: bottomPad + AppSpacing.xxl,
+          bottom: context.safeBottom + AppSpacing.xxl,
         ),
-        children: children,
+        children: _spaced(children),
       ),
     );
   }
 }
+
+/// Inserts the standard gap between top-level blocks of a detail screen.
+List<Widget> _spaced(List<Widget> blocks) => [
+      for (var i = 0; i < blocks.length; i++) ...[
+        if (i > 0) const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+        blocks[i],
+      ],
+    ];
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // _GuideTabbedDetailScreen — pushed-screen shell with a segmented TabBar,
@@ -679,8 +482,6 @@ class _GuideTabbedDetailScreenState extends State<_GuideTabbedDetailScreen>
 
   @override
   Widget build(BuildContext context) {
-    final bottomPad = MediaQuery.paddingOf(context).bottom;
-
     return Scaffold(
       backgroundColor: AppColors.screenBgGrey,
       appBar: AppBar(
@@ -702,11 +503,7 @@ class _GuideTabbedDetailScreenState extends State<_GuideTabbedDetailScreen>
             padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
             child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                boxShadow: AppDecorations.card().boxShadow,
-              ),
+              decoration: AppDecorations.card(),
               child: TabBar(
                 controller: _tabController,
                 labelColor: widget.accentColor,
@@ -729,12 +526,12 @@ class _GuideTabbedDetailScreenState extends State<_GuideTabbedDetailScreen>
                 for (final children in widget.tabChildren)
                   ListView(
                     padding: EdgeInsets.only(
-                      top: AppSpacing.sm,
+                      top: AppSpacing.sm + AppSpacing.xs,
                       left: AppSpacing.md,
                       right: AppSpacing.md,
-                      bottom: bottomPad + AppSpacing.xxl,
+                      bottom: context.safeBottom + AppSpacing.xxl,
                     ),
-                    children: children,
+                    children: _spaced(children),
                   ),
               ],
             ),
@@ -745,116 +542,84 @@ class _GuideTabbedDetailScreenState extends State<_GuideTabbedDetailScreen>
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// _StatTile / _StatTilePair — two big-number tiles side by side
-// ─────────────────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// Chain of survival
+// ═══════════════════════════════════════════════════════════════════════════════
 
-class _StatTile {
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color color;
-
-  const _StatTile({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-}
-
-class _StatTilePair extends StatelessWidget {
-  final _StatTile left;
-  final _StatTile right;
-
-  const _StatTilePair({required this.left, required this.right});
+class _ChainOfSurvivalScreen extends StatelessWidget {
+  const _ChainOfSurvivalScreen();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return const _GuideDetailScreen(
+      title: 'Chain of survival',
+      accentColor: AppColors.primary,
       children: [
-        Expanded(child: _StatTileBox(data: left)),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(child: _StatTileBox(data: right)),
-      ],
-    );
-  }
-}
-
-class _StatTileBox extends StatelessWidget {
-  final _StatTile data;
-  const _StatTileBox({required this.data});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: data.color,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(data.icon, size: AppSpacing.iconMd, color: AppColors.textOnDark),
-          const SizedBox(height: AppSpacing.xs),
-          Text(data.value,
-              style: AppTypography.numericDisplay(
-                  size: 24, color: AppColors.textOnDark)),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(data.label,
-              style: AppTypography.caption(
-                  color: AppColors.textOnDark.withValues(alpha: 0.85))),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _SituationCard — icon + title + one-line note, colored left accent.
-// Used for scannable "watch out for X" call-outs (AED edge cases, special
-// situations) where a dense bullet list would be slower to scan under stress.
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _SituationCard extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String note;
-
-  const _SituationCard({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.note,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-      decoration: AppDecorations.accentCard(accentColor: color),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: AppSpacing.iconSm, color: color),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppTypography.bodyMedium(size: 13)),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(note,
-                    style: AppTypography.body(
-                        size: 12, color: AppColors.textSecondary)),
+        _Figure(
+          visual: _FigureImage(
+            assetPath: 'assets/icons/guide/chain_of_survival.png',
+            credit: '© ERC Guidelines 2025',
+            height: AppSpacing.guideChainBannerH,
+          ),
+          caption: 'Survival depends on every link. A bystander controls '
+              'the first two.',
+        ),
+        _Figure(
+          title: 'Every minute counts',
+          visual: GuideSurvivalChart(),
+          caption: 'Without CPR the chance of survival drops by up to 10% '
+              'each minute. CPR slows that drop until an AED arrives.',
+          source: 'Larsen et al. 1993 · ERC Guidelines 2025 · illustrative',
+        ),
+        _Figure(
+          title: 'The four links',
+          visual: _ChainStepList(steps: [
+            _ChainStepData(
+              color: AppColors.warning,
+              icon: Icons.phone_in_talk_rounded,
+              title: 'Recognise & call',
+              timeTarget: 'First 1–2 minutes',
+              points: [
+                'Unresponsive and not breathing normally means cardiac arrest',
+                'Call 112 on speaker and start CPR',
+                'Point at people: "You, call 112. You, get the AED"',
               ],
             ),
-          ),
-        ],
-      ),
+            _ChainStepData(
+              color: AppColors.primary,
+              icon: Icons.favorite_rounded,
+              title: 'CPR & defibrillation',
+              timeTarget: 'Within 2–3 minutes of collapse',
+              points: [
+                '30 compressions, 2 breaths, 100–120 /min, 5–6 cm deep',
+                'Attach the AED as soon as it arrives',
+                'Only pause when the AED tells you to',
+              ],
+            ),
+            _ChainStepData(
+              color: AppColors.emergency,
+              icon: Icons.local_hospital_rounded,
+              title: 'Advanced care',
+              timeTarget: 'From EMS arrival',
+              points: [
+                'EMS takes over airway, drugs and monitoring',
+                'Hospital care stabilises heart and brain',
+              ],
+            ),
+            _ChainStepData(
+              color: AppColors.success,
+              icon: Icons.self_improvement_rounded,
+              title: 'Recovery',
+              timeTarget: 'Hours to months',
+              points: [
+                'Rehabilitation for body, memory and mood',
+                'Support for survivors and for the bystanders who helped',
+              ],
+            ),
+          ]),
+          source: _sourceErc,
+        ),
+      ],
     );
   }
 }
@@ -875,132 +640,82 @@ class _CompressionsDetailScreen extends StatelessWidget {
       tabChildren: [
         // ── Tab 1: Hand placement ────────────────────────────────────────
         [
-          _PhotoCard(
-            assetPath: 'assets/icons/guide/detail_hand_placement.png',
-            caption: 'Heel of hand · lower sternum · arms locked straight',
-            tint: AppColors.primary,
-          ),
-          SizedBox(height: AppSpacing.sm),
-          _SectionCard(
-            titleIcon: Icons.pan_tool_rounded,
-            titleIconColor: AppColors.primary,
-            title: 'Hand placement',
-            child: Column(
-              children: [
-                _BulletRow(
-                  color: AppColors.primary,
-                  title: 'Dominant hand heel on lower half of sternum',
-                  body: 'Not on ribs or the xiphoid process',
-                ),
-                SizedBox(height: AppSpacing.sm),
-                _BulletRow(
-                  color: AppColors.primary,
-                  title: 'Second hand on top, fingers interlaced and raised',
-                ),
-                SizedBox(height: AppSpacing.sm),
-                _BulletRow(
-                  color: AppColors.primary,
-                  title: 'Arms straight, shoulders over hands, use body weight',
-                ),
-                SizedBox(height: AppSpacing.sm),
-                _WarnBanner(
-                  text:
-                  'Hands on ribs or too low risk fracture — stay on the sternum',
-                ),
-              ],
+          _Figure(
+            title: 'Where to push',
+            visual: _FigureImage(
+              assetPath: 'assets/icons/guide/detail_hand_placement.png',
             ),
+            caption: 'Heel of one hand on the lower half of the breastbone, '
+                'in the centre of the chest. Other hand on top, fingers '
+                'interlaced and lifted.',
+          ),
+          _Figure(
+            title: 'How to push',
+            visual: _FigureImage(
+              assetPath: 'assets/icons/guide/guide_posture.jpg',
+              credit: _creditBlausen,
+            ),
+            after: [
+              _Steps(items: [
+                'Kneel beside the chest',
+                'Shoulders straight above your hands',
+                'Arms locked. Push with your body weight, not your arms',
+              ]),
+            ],
+          ),
+          _Note(
+            icon: Icons.warning_amber_rounded,
+            color: AppColors.warning,
+            text: 'Stay on the breastbone. Pushing on the ribs or the tip of '
+                'the breastbone risks fractures.',
           ),
         ],
 
         // ── Tab 2: Rate & depth ──────────────────────────────────────────
         [
-          _StatTilePair(
-            left: _StatTile(
-              icon: Icons.speed_rounded,
-              value: '100–120',
-              label: 'compressions / min',
-              color: AppColors.primary,
-            ),
-            right: _StatTile(
-              icon: Icons.straighten_rounded,
-              value: '5–6',
-              label: 'cm deep',
-              color: AppColors.primaryAlt,
-            ),
+          _Figure(
+            title: 'What good compressions look like',
+            visual: GuideCompressionWaveChart(),
+            caption: 'Push 5–6 cm down, then let the chest rise all the way '
+                'back up. Do not lean on it between pushes.',
+            source: _sourceErc,
           ),
-          SizedBox(height: AppSpacing.sm),
-          _SectionCard(
-            titleIcon: Icons.speed_rounded,
-            titleIconColor: AppColors.primary,
-            title: 'Compression rate',
-            child: Column(
-              children: [
-                _RateGaugeBar(),
-                SizedBox(height: AppSpacing.sm),
-                _InfoBanner(
-                  text:
-                  '"Stayin\' Alive" rhythm is 103 BPM — or count aloud: 1-and-2-and-3…',
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: AppSpacing.sm),
-          _SectionCard(
-            titleIcon: Icons.straighten_rounded,
-            titleIconColor: AppColors.primary,
-            title: 'Compression depth',
-            child: Column(
-              children: [
-                _DepthGaugeBar(),
-                SizedBox(height: AppSpacing.sm),
-                _BulletRow(
-                  color: AppColors.primary,
-                  title: 'Full chest recoil between compressions',
-                  body: 'Do not lean on the chest between compressions',
-                ),
-              ],
-            ),
+          _Figure(
+            title: 'How fast',
+            visual: GuideRateScale(),
+            caption: 'About two pushes per second. Count aloud or keep a '
+                'song at the right tempo in your head.',
           ),
         ],
 
         // ── Tab 3: Breathing ─────────────────────────────────────────────
         [
-          _SectionCard(
-            titleIcon: Icons.refresh_rounded,
-            titleIconColor: AppColors.primary,
-            title: '30 : 2 cycle',
-            child: Column(
-              children: [
-                _RatioBox(),
-                SizedBox(height: AppSpacing.md),
-                _PhotoCard(
-                  assetPath: 'assets/guide/detail_rescue_breath.jpg',
-                  caption: 'Head tilt · chin lift · pinch nose · seal mouth',
-                  tint: AppColors.primaryAlt,
-                ),
-                SizedBox(height: AppSpacing.sm),
-                _BulletRow(
-                  color: AppColors.primaryAlt,
-                  title: 'Head tilt, chin lift — open airway before each breath',
-                ),
-                SizedBox(height: AppSpacing.xs),
-                _BulletRow(
-                  color: AppColors.primaryAlt,
-                  title: 'Pinch nose · seal lips · ~1 second breath',
-                  body: 'Watch for visible chest rise — do not over-inflate',
-                ),
-                SizedBox(height: AppSpacing.xs),
-                _BulletRow(
-                  color: AppColors.primaryAlt,
-                  title: 'Both breaths in under 5 seconds total',
-                ),
-                SizedBox(height: AppSpacing.sm),
-                _InfoBanner(
-                  text:
-                  'Untrained or reluctant? Skip breaths — continuous compressions still save lives',
-                ),
-              ],
+          _Figure(
+            title: 'One 30 : 2 cycle',
+            visual: GuideCycleStrip(),
+            caption: 'Keep the pause for breaths short. Compressions stop '
+                'the blood flowing only while you are not pushing.',
+          ),
+          _Figure(
+            title: 'Rescue breaths',
+            visual: _FigureImage(
+              assetPath: 'assets/icons/guide/guide_airway.jpg',
+              credit: _creditBlausen,
             ),
+            after: [
+              _Steps(color: AppColors.primaryAlt, items: [
+                'Head tilt, chin lift to open the airway',
+                'Pinch the nose and seal your lips over theirs',
+                'Blow for about 1 s until the chest rises',
+                'Give 2 breaths, then go straight back to compressions',
+              ]),
+            ],
+          ),
+          _Note(
+            icon: Icons.info_outline_rounded,
+            color: AppColors.primary,
+            text: 'Untrained or unwilling to give breaths? Do continuous '
+                'compressions. They still save lives.',
           ),
         ],
       ],
@@ -1022,153 +737,86 @@ class _AedDetailScreen extends StatelessWidget {
       accentColor: AppColors.warning,
       tabLabels: ['USE IT', 'PADS', 'SPECIAL CASES'],
       tabChildren: [
-        // ── Tab 1: What it is + how to use it ───────────────────────────
+        // ── Tab 1: Find it + use it ─────────────────────────────────────
         [
-          _PhotoCard(
-            assetPath: 'assets/guide/detail_aed_cabinet.jpg',
-            caption: 'Bright yellow or green cabinet — often on walls in public spaces',
-            tint: AppColors.warning,
-          ),
-          SizedBox(height: AppSpacing.sm),
-          _SectionCard(
-            titleIcon: Icons.bolt_rounded,
-            titleIconColor: AppColors.warning,
-            title: 'What is an AED?',
-            child: Column(
-              children: [
-                _BulletRow(
-                  color: AppColors.warning,
-                  title: 'Analyses heart rhythm automatically',
-                  body: 'Shocks only if a shockable rhythm is detected',
-                ),
-                SizedBox(height: AppSpacing.xs),
-                _BulletRow(
-                  color: AppColors.warning,
-                  title: 'Cannot harm a healthy heart — safe for anyone',
-                ),
-                SizedBox(height: AppSpacing.sm),
-                _WarnBanner(
-                  text:
-                  'Use this app\'s AED map to find the nearest device before you need it',
-                  icon: Icons.map_outlined,
-                ),
-              ],
+          _Figure(
+            title: 'Find one',
+            visual: _FigureImage(
+              assetPath: 'assets/icons/guide/guide_aed.jpg',
+              credit: _creditAed,
             ),
+            caption: 'AEDs hang in marked cases in public places. The AED '
+                'map in this app shows the nearest one. Anyone can use it. '
+                'It only shocks if the heart needs it.',
           ),
-          SizedBox(height: AppSpacing.sm),
-          _SectionCard(
-            titleIcon: Icons.list_alt_rounded,
-            titleIconColor: AppColors.warning,
-            title: 'How to use it — follow voice prompts',
-            child: _StepRailList(steps: [
-              _StepData(
-                color: AppColors.success,
-                title: 'Power on',
-                body: 'Open the case — most power on automatically',
-              ),
-              _StepData(
-                color: AppColors.primary,
-                title: 'Expose & prepare chest',
-                body: 'Remove clothing, dry skin, remove patches',
-              ),
-              _StepData(
-                color: AppColors.warning,
-                title: 'Attach pads as shown',
-                body: 'Press firmly for full skin contact',
-              ),
-              _StepData(
-                color: AppColors.emergency,
-                title: 'Stand clear — analysis',
-                body: 'Shout "Stand clear" · nobody touches the patient',
-              ),
-              _StepData(
-                color: AppColors.emergency,
-                title: 'Deliver shock if advised',
-                body: 'Press the flashing button when prompted',
-              ),
-              _StepData(
-                color: AppColors.primary,
-                title: 'Immediately resume CPR',
-                body: 'Within 10 seconds of the shock',
-              ),
-            ]),
+          _Figure(
+            title: 'Use it — follow the voice prompts',
+            visual: _AedStepsGrid(),
           ),
-          SizedBox(height: AppSpacing.sm),
-          _InfoBanner(
-            text:
-            'Keep pads on and AED switched on throughout — it will re-analyse every 2 minutes',
+          _Note(
+            icon: Icons.favorite_rounded,
+            color: AppColors.primary,
+            text: 'Restart CPR straight after the shock. Leave the pads on. '
+                'The AED checks again every 2 minutes.',
           ),
         ],
 
         // ── Tab 2: Pad placement ─────────────────────────────────────────
         [
-          _SectionCard(
-            titleIcon: Icons.dashboard_outlined,
-            titleIconColor: AppColors.warning,
-            title: 'Pad placement',
-            child: Column(
-              children: [
-                _PadPlacementSVG(),
-                SizedBox(height: AppSpacing.sm),
-                _BulletRow(
-                  color: AppColors.warning,
-                  title: 'Pad ①  below right collarbone, right of sternum',
-                ),
-                SizedBox(height: AppSpacing.xs),
-                _BulletRow(
-                  color: AppColors.warning,
-                  title: 'Pad ②  left side, below the armpit on the ribcage',
-                ),
-                SizedBox(height: AppSpacing.xs),
-                _BulletRow(
-                  color: AppColors.warning,
-                  title: 'Dry the chest first — moisture cuts effectiveness',
-                ),
-                SizedBox(height: AppSpacing.sm),
-                _WarnBanner(
-                  text:
-                  'Remove pacemaker patches, bra underwires, and medication patches before placing pads',
-                ),
-              ],
-            ),
+          _Figure(
+            title: 'Adult',
+            visual: GuidePadDiagram(),
+            caption: 'Pad 1 below the right collarbone. Pad 2 on the left '
+                'side, below the armpit. Drawn facing the patient, so their '
+                'right is on your left.',
+            source: 'Pad positions per ERC Guidelines 2025',
+          ),
+          _Figure(
+            title: 'Small child or infant',
+            visual: GuidePadDiagram(layout: GuidePadLayout.child),
+            caption: 'Use child pads if the kit has them. Front and back, so '
+                'the pads never touch each other.',
+          ),
+          _Note(
+            icon: Icons.warning_amber_rounded,
+            color: AppColors.warning,
+            text: 'Dry the chest. Remove medication patches and anything '
+                'metal under the pads, like a bra underwire.',
           ),
         ],
 
         // ── Tab 3: Special cases ─────────────────────────────────────────
         [
-          _SituationCard(
-            icon: Icons.favorite_border_rounded,
-            color: AppColors.warning,
-            title: 'Pacemaker / ICD',
-            note: 'Place pads at least 8 cm from the device',
-          ),
-          SizedBox(height: AppSpacing.xs),
-          _SituationCard(
-            icon: Icons.water_drop_outlined,
-            color: AppColors.warning,
-            title: 'Wet skin',
-            note: 'Dry first — move to a dry surface if possible',
-          ),
-          SizedBox(height: AppSpacing.xs),
-          _SituationCard(
-            icon: Icons.pregnant_woman_rounded,
-            color: AppColors.warning,
-            title: 'Pregnant',
-            note: 'AED is safe — the shock does not reach the fetus',
-          ),
-          SizedBox(height: AppSpacing.xs),
-          _SituationCard(
-            icon: Icons.content_cut_rounded,
-            color: AppColors.warning,
-            title: 'Hairy chest',
-            note: 'Shave briefly if a razor is included in the kit',
-          ),
-          SizedBox(height: AppSpacing.xs),
-          _SituationCard(
-            icon: Icons.child_care_rounded,
-            color: AppColors.warning,
-            title: 'Children 1–8 yr / infants <1 yr',
-            note: 'Pediatric pads if available. For infants, prioritise CPR.',
+          _Figure(
+            title: 'Watch out for',
+            visual: _IconList(color: AppColors.warning, items: [
+              _IconItem(
+                icon: Icons.favorite_border_rounded,
+                title: 'Pacemaker / ICD',
+                note: 'A lump under the skin. Keep the pad at least 8 cm away.',
+              ),
+              _IconItem(
+                icon: Icons.water_drop_outlined,
+                title: 'Wet skin',
+                note: 'Dry the chest. Move them off standing water if you can.',
+              ),
+              _IconItem(
+                icon: Icons.pregnant_woman_rounded,
+                title: 'Pregnant',
+                note: 'The AED is safe. Use it as normal.',
+              ),
+              _IconItem(
+                icon: Icons.content_cut_rounded,
+                title: 'Hairy chest',
+                note: 'Shave quickly if the kit has a razor.',
+              ),
+              _IconItem(
+                icon: Icons.child_care_rounded,
+                title: 'Children and infants',
+                note: 'Child pads if available. Adult pads are better than '
+                    'no shock.',
+              ),
+            ]),
           ),
         ],
       ],
@@ -1189,57 +837,16 @@ class _QuickStepsDetailScreen extends StatelessWidget {
       title: 'Quick steps',
       accentColor: AppColors.primary,
       children: [
-        _SectionCard(
-          titleIcon: Icons.format_list_numbered_rounded,
-          titleIconColor: AppColors.primary,
-          title: 'What to do — in order',
-          child: _StepRailList(steps: [
-            _StepData(
-              color: AppColors.textSecondary,
-              title: 'Check scene safety',
-              body: 'Traffic, electricity, fire — approach only if safe',
-            ),
-            _StepData(
-              color: AppColors.warning,
-              title: 'Check responsiveness',
-              body: 'Tap shoulders · shout · look for normal breathing',
-            ),
-            _StepData(
-              color: AppColors.emergency,
-              title: 'Call 112 immediately',
-              body: 'Call now or tell someone: "You — call 112". Stay on the line.',
-              urgent: true,
-            ),
-            _StepData(
-              color: AppColors.success,
-              title: 'Send for an AED',
-              body: 'Point at someone: "You — get the AED"',
-            ),
-            _StepData(
-              color: AppColors.primary,
-              title: '30 compressions',
-              body: 'Position hands first · 5–6 cm · 100–120 /min',
-            ),
-            _StepData(
-              color: AppColors.primaryAlt,
-              title: '2 rescue breaths',
-              body: 'Head tilt, chin lift · 1 s each · chest rise',
-            ),
-            _StepData(
-              color: AppColors.primary,
-              title: 'Continue 30 : 2',
-              body: 'Until AED ready or EMS arrives',
-            ),
-            _StepData(
-              color: AppColors.warning,
-              title: 'AED when available',
-              body: 'Don\'t stop CPR to wait for it',
-            ),
-          ]),
+        _Figure(
+          title: 'What to do',
+          visual: GuideDecisionFlow(),
+          source: _sourceErc,
         ),
-        SizedBox(height: AppSpacing.sm),
-        _InfoBanner(
-          text: 'Swap rescuers every 2 minutes to maintain compression quality',
+        _Note(
+          icon: Icons.swap_horiz_rounded,
+          color: AppColors.primary,
+          text: 'More than one rescuer? Swap every 2 minutes to keep '
+              'compressions strong.',
         ),
       ],
     );
@@ -1247,7 +854,7 @@ class _QuickStepsDetailScreen extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// DETAIL SCREEN 4 — Pediatric
+// DETAIL SCREEN 4 — Special situations
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class _SpecialSituationsDetailScreen extends StatelessWidget {
@@ -1255,110 +862,102 @@ class _SpecialSituationsDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _GuideDetailScreen(
+    return const _GuideDetailScreen(
       title: 'Special situations',
       accentColor: AppColors.pediatric,
       children: [
-        // Two photos side by side
-        const Row(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _LabelledPhoto(
-                assetPath: 'assets/guide/detail_infant_cpr.jpg',
-                label: 'Infant — 2 fingers',
-                tint: AppColors.pediatric,
+              child: _Figure(
+                visual: _FigureImage(
+                  assetPath: 'assets/icons/guide/guide_infant.jpg',
+                  credit: _creditBlausen,
+                  height: AppSpacing.guideHubSmH,
+                ),
+                caption: 'Infant: 2 fingers on the breastbone',
               ),
             ),
             SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: _LabelledPhoto(
-                assetPath: 'assets/guide/detail_child_cpr.jpg',
-                label: 'Child — 1–2 hands',
-                tint: AppColors.pediatric,
+              child: _Figure(
+                visual: _FigureImage(
+                  assetPath: 'assets/icons/guide/guide_child_breath.jpg',
+                  credit: _creditBlausen,
+                  height: AppSpacing.guideHubSmH,
+                ),
+                caption: 'Child: 5 rescue breaths first',
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-          decoration: BoxDecoration(
-            color: AppColors.pediatricLight,
-            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          ),
-          child: Text(
-            'Same principles as adult CPR — only these specifics change',
-            style:
-            AppTypography.body(size: 13, color: AppColors.pediatric),
-          ),
+        _Figure(
+          title: 'How deep, by age',
+          visual: GuideDepthByAgeChart(),
+          caption: 'For infants and children, push at least one third of '
+              'the chest depth.',
+          source: _sourceErc,
         ),
-        const SizedBox(height: AppSpacing.sm),
-        const _SectionCard(
-          titleIcon: Icons.table_chart_outlined,
-          titleIconColor: AppColors.pediatric,
-          title: 'Adult vs pediatric comparison',
-          child: _PediatricTable(),
+        _Figure(
+          title: 'What changes for infants and children',
+          visual: _IconList(color: AppColors.pediatric, items: [
+            _IconItem(
+              icon: Icons.air_rounded,
+              title: 'Start with 5 rescue breaths',
+              note: 'Children usually arrest because of a breathing problem, '
+                  'so oxygen comes first.',
+            ),
+            _IconItem(
+              icon: Icons.repeat_rounded,
+              title: 'Then 15 : 2',
+              note: '15 compressions, 2 breaths.',
+            ),
+            _IconItem(
+              icon: Icons.child_care_rounded,
+              title: 'Gentler breaths',
+              note: 'Infant: small puffs over mouth and nose. Child: just '
+                  'enough to make the chest rise.',
+            ),
+            _IconItem(
+              icon: Icons.bolt_rounded,
+              title: 'AED',
+              note: 'Child pads if available, front and back. Adult pads are '
+                  'better than no shock.',
+            ),
+          ]),
+          source: _sourceErc,
         ),
-        const SizedBox(height: AppSpacing.sm),
-        const _InfoBanner(
-          text:
-          'No pediatric pads available? Adult pads are acceptable — better than no shock',
-          accentColor: AppColors.pediatric,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-
-        // ── Other special situations ──────────────────────────────────────
-        const _SectionCard(
-          titleIcon: Icons.warning_amber_rounded,
-          titleIconColor: AppColors.pediatric,
-          title: 'Other special situations',
-          child: Column(
-            children: [
-              _SituationCard(
-                icon: Icons.waves_rounded,
-                color: AppColors.pediatric,
-                title: 'Drowning / water rescue',
-                note:
-                'Give 5 initial rescue breaths before starting compressions — '
-                'the cause is usually respiratory, not cardiac',
-              ),
-              SizedBox(height: AppSpacing.xs),
-              _SituationCard(
-                icon: Icons.pregnant_woman_rounded,
-                color: AppColors.pediatric,
-                title: 'Pregnancy',
-                note:
-                'Tilt the pelvis left, or have someone manually pull the uterus '
-                'left, to relieve pressure on the vena cava — then continue '
-                'standard CPR',
-              ),
-              SizedBox(height: AppSpacing.xs),
-              _SituationCard(
-                icon: Icons.medication_outlined,
-                color: AppColors.pediatric,
-                title: 'Opioid overdose',
-                note:
-                'Give naloxone if available, but never delay or pause '
-                'compressions to administer it',
-              ),
-              SizedBox(height: AppSpacing.xs),
-              _SituationCard(
-                icon: Icons.ac_unit_rounded,
-                color: AppColors.pediatric,
-                title: 'Hypothermia / cold water',
-                note:
-                'Check for a pulse for up to a full minute before starting '
-                'compressions — a cold heart beats very slowly',
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const _InfoBanner(
-          text: 'Source: European Resuscitation Council Guidelines 2025',
-          icon: Icons.menu_book_outlined,
-          accentColor: AppColors.pediatric,
+        _Figure(
+          title: 'Other situations',
+          visual: _IconList(color: AppColors.pediatric, items: [
+            _IconItem(
+              icon: Icons.waves_rounded,
+              title: 'Drowning',
+              note: 'Give 5 rescue breaths before compressions. The cause is '
+                  'usually lack of oxygen.',
+            ),
+            _IconItem(
+              icon: Icons.pregnant_woman_rounded,
+              title: 'Pregnancy',
+              note: 'Push the bump gently to her left to take pressure off '
+                  'the big vein, then continue standard CPR.',
+            ),
+            _IconItem(
+              icon: Icons.medication_outlined,
+              title: 'Opioid overdose',
+              note: 'Give naloxone if you have it, but never pause '
+                  'compressions to do so.',
+            ),
+            _IconItem(
+              icon: Icons.ac_unit_rounded,
+              title: 'Hypothermia / cold water',
+              note: 'Look for normal breathing for up to a full minute '
+                  'before starting compressions. Breathing can be very slow '
+                  'in the cold.',
+            ),
+          ]),
+          source: _sourceErc,
         ),
       ],
     );
@@ -1378,64 +977,42 @@ class _StopRecoveryDetailScreen extends StatelessWidget {
       title: 'Stop & recovery',
       accentColor: AppColors.success,
       children: [
-        // When to stop card
         _WhenToStopCard(),
-        SizedBox(height: AppSpacing.sm),
-        _InfoBanner(
-          text: 'Swap rescuers every 2 minutes if possible to maintain compression quality',
+        _Figure(
+          title: 'Why swap every 2 minutes',
+          visual: GuideFatigueChart(),
+          caption: 'Compressions get shallower within 1–2 minutes, usually '
+              'without the rescuer noticing. Swap before that happens.',
+          source: 'Ochoa et al. 1998 · illustrative',
         ),
-        SizedBox(height: AppSpacing.sm),
-
-        // Recovery position photo + notes
-        _PhotoCard(
-          assetPath: 'assets/guide/detail_recovery_position.jpg',
-          caption: 'Only when unconscious AND breathing normally',
-          tint: AppColors.success,
-        ),
-        SizedBox(height: AppSpacing.sm),
-        _SectionCard(
-          titleIcon: Icons.rotate_90_degrees_ccw_rounded,
-          titleIconColor: AppColors.success,
+        _Figure(
           title: 'Recovery position',
-          child: Column(
-            children: [
-              Text(
-                'Use when the person is unconscious but breathing normally. '
-                    'Keeps the airway open and prevents choking.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                  height: 1.5,
-                ),
-              ),
-              SizedBox(height: AppSpacing.md),
-              _BulletRow(
-                color: AppColors.success,
-                title: 'Roll onto their side',
-                body: 'Tilt head back slightly to keep airway open',
-              ),
-              SizedBox(height: AppSpacing.xs),
-              _BulletRow(
-                color: AppColors.success,
-                title: 'Top knee bent forward as a prop',
-              ),
-              SizedBox(height: AppSpacing.xs),
-              _BulletRow(
-                color: AppColors.success,
-                title: 'Monitor breathing continuously until EMS arrives',
-              ),
-              SizedBox(height: AppSpacing.sm),
-              _SuccessBanner(
-                text:
-                'If they stop breathing — restart CPR immediately',
-              ),
-              SizedBox(height: AppSpacing.sm),
-              _WarnBanner(
-                text:
-                'Suspected spinal injury? Don\'t move them unless there is an immediate life threat',
-              ),
-            ],
+          visual: _FigureImage(
+            assetPath: 'assets/icons/guide/guide_recovery.jpg',
+            credit: _creditRama,
+            height: AppSpacing.guideHubSmH,
           ),
+          caption: 'Only when the person is unresponsive but breathing '
+              'normally. It keeps the airway open.',
+          after: [
+            _Steps(color: AppColors.success, items: [
+              'Roll them onto their side',
+              'Bend the top knee forward so they cannot roll back',
+              'Tilt the head back slightly to keep the airway open',
+              'Keep checking breathing until help arrives',
+            ]),
+          ],
+        ),
+        _Note(
+          icon: Icons.favorite_rounded,
+          color: AppColors.success,
+          text: 'Breathing stops? Roll them onto their back and restart CPR.',
+        ),
+        _Note(
+          icon: Icons.warning_amber_rounded,
+          color: AppColors.warning,
+          text: 'Suspected spinal injury? Do not move them unless their life '
+              'is in immediate danger.',
         ),
       ],
     );
@@ -1447,100 +1024,68 @@ class _StopRecoveryDetailScreen extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _PhotoCard — image with gradient caption bar at the bottom
+// _Figure — white card: title · visual · caption · extras · source
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _PhotoCard extends StatelessWidget {
-  final String assetPath;
-  final String caption;
-  final Color tint;
-  final double height;
+class _Figure extends StatelessWidget {
+  final String? title;
+  final Widget? visual;
+  final String? caption;
+  final List<Widget> after;
+  final String? source;
 
-  const _PhotoCard({
-    required this.assetPath,
-    required this.caption,
-    this.tint = AppColors.primary,
-    this.height = AppSpacing.guideDetailImageH,
+  const _Figure({
+    this.title,
+    this.visual,
+    this.caption,
+    this.after = const [],
+    this.source,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(                                            // ← NEW
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadowCard,
-              blurRadius: 12,
-              spreadRadius: 0,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          child: Stack(
+    final blocks = <Widget>[
+      if (title != null)
+        Text(title!, style: AppTypography.subheading(size: 15)),
+      if (visual != null) visual!,
+      if (caption != null)
+        Text(caption!,
+            style: AppTypography.body(size: 13, color: AppColors.textSecondary)),
+      ...after,
+      if (source != null) Text(source!, style: AppTypography.caption()),
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      decoration: AppDecorations.card(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: height,
-            width: double.infinity,
-            child: Image.asset(
-              assetPath,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: tint.withValues(alpha: 0.08),
-                alignment: Alignment.center,
-                child: Icon(Icons.image_outlined,
-                    size: AppSpacing.iconXl,
-                    color: tint.withValues(alpha: 0.4)),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xl,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [AppColors.transparent, AppColors.black.withValues(alpha: 0.62)],
-                ),
-              ),
-              child: Text(
-                caption,
-                style: AppTypography.body(
-                    size: 11, color: AppColors.textOnDark),
-              ),
-            ),
-          ),
+          for (var i = 0; i < blocks.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+            blocks[i],
+          ],
         ],
-          ),
-        ),
+      ),
     );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _LabelledPhoto — small photo with a tinted label below (used in pediatric)
+// _FigureImage — illustration on white with its credit line underneath.
+// A missing asset collapses to nothing instead of a grey placeholder.
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _LabelledPhoto extends StatelessWidget {
+class _FigureImage extends StatelessWidget {
   final String assetPath;
-  final String label;
-  final Color tint;
+  final String? credit;
+  final double height;
 
-  const _LabelledPhoto({
+  const _FigureImage({
     required this.assetPath,
-    required this.label,
-    this.tint = AppColors.primary,
+    this.credit,
+    this.height = AppSpacing.guideFigureImageH,
   });
 
   @override
@@ -1549,223 +1094,152 @@ class _LabelledPhoto extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          child: SizedBox(
-            height: AppSpacing.guideSmallPhotoH,
-            child: Image.asset(
-              assetPath,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: tint.withValues(alpha: 0.08),
-                alignment: Alignment.center,
-                child: Icon(Icons.image_outlined,
-                    size: AppSpacing.iconLg,
-                    color: tint.withValues(alpha: 0.4)),
-              ),
-            ),
+          borderRadius: BorderRadius.circular(AppSpacing.cardRadiusMd),
+          child: Image.asset(
+            assetPath,
+            height: height,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          label,
-          style: AppTypography.label(size: 11, color: tint),
-          textAlign: TextAlign.center,
-        ),
+        if (credit != null)
+          Text(credit!,
+              textAlign: TextAlign.right,
+              style: AppTypography.label(size: 9, color: AppColors.textDisabled)),
       ],
     );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _SectionCard — white card with icon + title row + body
+// _Steps — short numbered list inside a figure
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _SectionCard extends StatelessWidget {
-  final IconData titleIcon;
-  final Color titleIconColor;
-  final String title;
-  final Widget child;
+class _Steps extends StatelessWidget {
+  final List<String> items;
+  final Color color;
 
-  const _SectionCard({
-    required this.titleIcon,
-    required this.titleIconColor,
-    required this.title,
-    required this.child,
-  });
+  const _Steps({required this.items, this.color = AppColors.primary});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: AppDecorations.card(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(titleIcon,
-                  size: AppSpacing.iconSm, color: titleIconColor),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                title,
-                style: AppTypography.label(
-                    size: 12, color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _InfoBanner / _WarnBanner / _SuccessBanner
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _InfoBanner extends StatelessWidget {
-  final String text;
-  final Color accentColor;
-  final IconData icon;
-
-  const _InfoBanner({
-    required this.text,
-    this.accentColor = AppColors.primary,
-    this.icon = Icons.info_outline_rounded,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusMd),
-        border: Border.all(color: accentColor.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: AppSpacing.iconSm, color: accentColor),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(text,
-                style: AppTypography.body(size: 12, color: accentColor)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WarnBanner extends StatelessWidget {
-  final String text;
-  final IconData icon;
-
-  const _WarnBanner({
-    required this.text,
-    this.icon = Icons.warning_amber_rounded,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-      decoration: AppDecorations.warningCard(
-          radius: AppSpacing.cardRadiusMd),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: AppSpacing.iconSm, color: AppColors.warning),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(text,
-                style: AppTypography.body(
-                    size: 12, color: AppColors.warning)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SuccessBanner extends StatelessWidget {
-  final String text;
-
-  const _SuccessBanner({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-      decoration: AppDecorations.successCard(
-          radius: AppSpacing.cardRadiusMd),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.check_circle_outline_rounded,
-              size: AppSpacing.iconSm, color: AppColors.success),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(text,
-                style: AppTypography.body(
-                    size: 12, color: AppColors.success)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChainRow extends StatelessWidget {
-  const _ChainRow();
-
-  static const _links = [
-    (Icons.phone_in_talk_rounded, AppColors.warning,    '1.\nRecognise\n& call'),
-    (Icons.favorite_rounded,      AppColors.primary,    '2.\nCPR &\nAED'),
-    (Icons.local_hospital_rounded,AppColors.emergency,  '3.\nAdvanced\ncare'),
-    (Icons.self_improvement_rounded, AppColors.success, '4.\nRecovery'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: AppSpacing.guideChainRowH,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (int i = 0; i < _links.length; i++) ...[
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
+      children: [
+        for (var i = 0; i < items.length; i++)
+          Padding(
+            padding: EdgeInsets.only(
+                bottom: i == items.length - 1 ? 0 : AppSpacing.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: AppSpacing.guideChainIcon,
-                  height: AppSpacing.guideChainIcon,
-                  decoration: BoxDecoration(
-                    color: _links[i].$2.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _links[i].$2.withValues(alpha: 0.4)),
-                  ),
-                  child: Icon(_links[i].$1, size: 18, color: _links[i].$2),
+                  width: AppSpacing.iconMd,
+                  height: AppSpacing.iconMd,
+                  alignment: Alignment.center,
+                  decoration: AppDecorations.iconCircle(bg: color),
+                  child: Text('${i + 1}',
+                      style: AppTypography.badge(
+                          size: 11, color: AppColors.textOnDark)),
                 ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  _links[i].$3,
-                  style: AppTypography.body(size: 9, color: AppColors.textSecondary),
-                  textAlign: TextAlign.center,
+                const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
+                Expanded(
+                  child: Text(items[i], style: AppTypography.bodyMedium(size: 13)),
                 ),
               ],
             ),
-            if (i < _links.length - 1)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                child: Icon(Icons.chevron_right_rounded,
-                    size: 16, color: AppColors.textSecondary.withValues(alpha: 0.4)),
+          ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _IconList — icon + title + one-line note rows, separated by dividers
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _IconItem {
+  final IconData icon;
+  final String title;
+  final String note;
+
+  const _IconItem({required this.icon, required this.title, required this.note});
+}
+
+class _IconList extends StatelessWidget {
+  final List<_IconItem> items;
+  final Color color;
+
+  const _IconList({required this.items, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0)
+            const Divider(
+              height: AppSpacing.lg,
+              thickness: AppSpacing.dividerThickness,
+              color: AppColors.divider,
+            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: AppSpacing.iconBoxSize,
+                height: AppSpacing.iconBoxSize,
+                decoration: AppDecorations.iconRounded(
+                    bg: color.withValues(alpha: 0.1)),
+                child: Icon(items[i].icon,
+                    size: AppSpacing.iconSm, color: color),
               ),
-          ],
+              const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(items[i].title,
+                        style: AppTypography.bodyMedium(size: 13)),
+                    Text(items[i].note,
+                        style: AppTypography.body(
+                            size: 12, color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _Note — unboxed icon + sentence between figures (replaces the old
+// info / warning / success banners)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _Note extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  const _Note({required this.icon, required this.color, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: AppSpacing.iconSm, color: color),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(text,
+                style: AppTypography.body(
+                    size: 13, color: AppColors.textSecondary)),
+          ),
         ],
       ),
     );
@@ -1773,19 +1247,173 @@ class _ChainRow extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _BulletRow — single dot + title + optional body
+// _AedStepsGrid — six AED pictogram steps, 3 × 2
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _AedStepsGrid extends StatelessWidget {
+  const _AedStepsGrid();
+
+  static const _steps = [
+    (Icons.power_settings_new_rounded, 'Switch it on', AppColors.success),
+    (Icons.checkroom_rounded, 'Bare and dry the chest', AppColors.primary),
+    (Icons.sticky_note_2_outlined, 'Stick on the pads', AppColors.warning),
+    (Icons.front_hand_rounded, 'Stand clear', AppColors.emergency),
+    (Icons.bolt_rounded, 'Shock if told to', AppColors.emergency),
+    (Icons.favorite_rounded, 'Restart CPR', AppColors.primary),
+  ];
+
+  static const int _perRow = 3;
+
+  Widget _step(int i) {
+    final (icon, label, color) = _steps[i];
+    return Column(
+      children: [
+        Container(
+          width: AppSpacing.touchTargetMin,
+          height: AppSpacing.touchTargetMin,
+          decoration: AppDecorations.iconCircle(bg: color.withValues(alpha: 0.12)),
+          child: Icon(icon, size: AppSpacing.iconMd, color: color),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text('${i + 1}. $label',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyMedium(size: 12)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var row = 0; row < _steps.length / _perRow; row++) ...[
+          if (row > 0) const SizedBox(height: AppSpacing.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var col = 0; col < _perRow; col++)
+                Expanded(child: _step(row * _perRow + col)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _ChainStepList — connected vertical timeline for the four links, drawn
+// inside one figure card rather than as four separate cards.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ChainStepData {
+  final Color color;
+  final IconData icon;
+  final String title;
+  final String timeTarget;
+  final List<String> points;
+
+  const _ChainStepData({
+    required this.color,
+    required this.icon,
+    required this.title,
+    required this.timeTarget,
+    required this.points,
+  });
+}
+
+class _ChainStepList extends StatelessWidget {
+  final List<_ChainStepData> steps;
+
+  const _ChainStepList({required this.steps});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          _ChainStepRow(data: steps[i], isLast: i == steps.length - 1),
+      ],
+    );
+  }
+}
+
+class _ChainStepRow extends StatelessWidget {
+  final _ChainStepData data;
+  final bool isLast;
+
+  const _ChainStepRow({required this.data, required this.isLast});
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: AppSpacing.guideStepRail,
+            child: Column(
+              children: [
+                Container(
+                  width: AppSpacing.guideStepRail,
+                  height: AppSpacing.guideStepRail,
+                  decoration: AppDecorations.iconCircle(bg: data.color),
+                  child: Icon(data.icon,
+                      size: AppSpacing.iconSm, color: AppColors.textOnDark),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Center(
+                      child: Container(
+                        width: 1.5,
+                        color: data.color.withValues(alpha: 0.25),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(data.title,
+                      style: AppTypography.bodyMedium(
+                          size: 14, color: AppColors.textPrimary)),
+                  Row(
+                    children: [
+                      Icon(Icons.schedule_rounded,
+                          size: AppSpacing.iconXxs, color: data.color),
+                      const SizedBox(width: AppSpacing.xxs),
+                      Text(data.timeTarget,
+                          style: AppTypography.label(
+                              size: 11, color: data.color)),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  _BulletList(color: data.color, items: data.points),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _BulletRow / _BulletList — dot bullets (chain links, when-to-stop)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _BulletRow extends StatelessWidget {
   final Color color;
   final String title;
-  final String? body;
 
-  const _BulletRow({
-    required this.color,
-    required this.title,
-    this.body,
-  });
+  const _BulletRow({required this.color, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -1793,7 +1421,7 @@ class _BulletRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.xs),
+          padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Container(
             width: AppSpacing.xs + AppSpacing.xxs,
             height: AppSpacing.xs + AppSpacing.xxs,
@@ -1802,27 +1430,14 @@ class _BulletRow extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: AppTypography.bodyMedium(size: 13)),
-              if (body != null) ...[
-                const SizedBox(height: AppSpacing.xxs),
-                Text(body!,
-                    style: AppTypography.body(
-                        size: 12, color: AppColors.textSecondary)),
-              ],
-            ],
-          ),
+          child: Text(title,
+              style:
+                  AppTypography.body(size: 13, color: AppColors.textPrimary)),
         ),
       ],
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _BulletList — multiple bullet rows (short items, no body)
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _BulletList extends StatelessWidget {
   final List<String> items;
@@ -1840,560 +1455,9 @@ class _BulletList extends StatelessWidget {
       children: [
         for (var i = 0; i < items.length; i++) ...[
           _BulletRow(color: color, title: items[i]),
-          if (i < items.length - 1) const SizedBox(height: AppSpacing.sm),
+          if (i < items.length - 1) const SizedBox(height: AppSpacing.xs),
         ],
       ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _StepData + _StepRailList — numbered step rail
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _StepData {
-  final Color color;
-  final String title;
-  final String? body;
-  final bool urgent;
-
-  const _StepData({
-    required this.color,
-    required this.title,
-    this.body,
-    this.urgent = false,
-  });
-}
-
-class _StepRailList extends StatelessWidget {
-  final List<_StepData> steps;
-
-  const _StepRailList({required this.steps});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var i = 0; i < steps.length; i++)
-          _StepRailRow(
-            step: i + 1,
-            data: steps[i],
-            isLast: i == steps.length - 1,
-          ),
-      ],
-    );
-  }
-}
-
-class _StepRailRow extends StatelessWidget {
-  final int step;
-  final _StepData data;
-  final bool isLast;
-
-  const _StepRailRow({
-    required this.step,
-    required this.data,
-    required this.isLast,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final circleColor =
-    data.urgent ? AppColors.emergency : data.color;
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Rail
-          SizedBox(
-            width: AppSpacing.guideStepRail,
-            child: Column(
-              children: [
-                Container(
-                  width: AppSpacing.guideStepNumber,
-                  height: AppSpacing.guideStepNumber,
-                  decoration: AppDecorations.iconCircle(bg: circleColor),
-                  child: Center(
-                    child: Text(
-                      '$step',
-                      style: AppTypography.badge(
-                          size: 12, color: AppColors.textOnDark),
-                    ),
-                  ),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Center(
-                      child: Container(
-                        width: 1.5,
-                        color: circleColor.withValues(alpha: 0.25),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          // Content — urgent steps get a full highlighted card, not just a badge
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: isLast ? 0 : AppSpacing.md,
-                top: AppSpacing.xxs,
-              ),
-              child: Container(
-                width: double.infinity,
-                padding: data.urgent
-                    ? const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs)
-                    : EdgeInsets.zero,
-                decoration: data.urgent ? AppDecorations.emergencyCard() : null,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(data.title,
-                              style: AppTypography.bodyMedium(size: 13)),
-                        ),
-                        if (data.urgent) ...[
-                          const SizedBox(width: AppSpacing.xs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xs,
-                              vertical: 1,
-                            ),
-                            decoration: AppDecorations.chip(
-                              color: AppColors.emergency,
-                              bg: AppColors.white,
-                            ),
-                            child: Text(
-                              'PRIORITY',
-                              style: AppTypography.badge(
-                                  size: 9,
-                                  color: AppColors.emergency),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (data.body != null) ...[
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(data.body!,
-                          style: AppTypography.body(
-                              size: 12,
-                              color: AppColors.textSecondary)),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _RateGaugeBar — 100–120 /min gauge
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _RateGaugeBar extends StatelessWidget {
-  const _RateGaugeBar();
-
-  static const double _min = 60;
-  static const double _max = 160;
-  static const double _safeMin = 100;
-  static const double _safeMax = 120;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('60 /min', style: AppTypography.caption()),
-            Text('100 – 120 /min',
-                style: AppTypography.label(
-                    size: 11, color: AppColors.success)),
-            Text('160 /min', style: AppTypography.caption()),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        LayoutBuilder(
-          builder: (_, c) {
-            final w = c.maxWidth;
-            double f(double v) =>
-                ((v - _min) / (_max - _min)).clamp(0.0, 1.0);
-            final safeLeft = f(_safeMin) * w;
-            final safeW = (f(_safeMax) - f(_safeMin)) * w;
-            return SizedBox(
-              height: AppSpacing.lg,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.error.withValues(alpha: 0.55),
-                        borderRadius:
-                        BorderRadius.circular(AppSpacing.chipRadius),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: safeLeft,
-                    width: safeW,
-                    top: 0,
-                    bottom: 0,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.85),
-                        borderRadius:
-                        BorderRadius.circular(AppSpacing.chipRadius),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'TARGET',
-                        style: AppTypography.badge(
-                            size: 9, color: AppColors.textOnDark),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _DepthGaugeBar — 5–6 cm depth bar
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _DepthGaugeBar extends StatelessWidget {
-  const _DepthGaugeBar();
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (_, c) {
-        final w = c.maxWidth;
-        const total = 8.0;
-        final redW = (5 / total) * w;
-        final greenW = (1 / total) * w;
-        final orangeW = (2 / total) * w;
-        const r = Radius.circular(AppSpacing.chipRadius);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: AppSpacing.lg,
-              child: Row(
-                children: [
-                  Container(
-                    width: redW,
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.65),
-                      borderRadius: const BorderRadius.only(
-                          topLeft: r, bottomLeft: r),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text('TOO SHALLOW',
-                        style: AppTypography.badge(
-                            size: 8, color: AppColors.textOnDark)),
-                  ),
-                  Container(
-                    width: greenW,
-                    color: AppColors.success.withValues(alpha: 0.85),
-                    alignment: Alignment.center,
-                    child: Text('✓',
-                        style: AppTypography.badge(
-                            size: 9, color: AppColors.textOnDark)),
-                  ),
-                  Container(
-                    width: orangeW,
-                    decoration: BoxDecoration(
-                      color: AppColors.warning.withValues(alpha: 0.75),
-                      borderRadius: const BorderRadius.only(
-                          topRight: r, bottomRight: r),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text('TOO DEEP',
-                        style: AppTypography.badge(
-                            size: 8, color: AppColors.textOnDark)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                SizedBox(
-                  width: redW,
-                  child: Text('0',
-                      style: AppTypography.caption()),
-                ),
-                SizedBox(
-                  width: greenW,
-                  child: Text('5',
-                      style: AppTypography.label(
-                          size: 11, color: AppColors.success),
-                      textAlign: TextAlign.start),
-                ),
-                SizedBox(
-                  width: orangeW,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('6',
-                          style: AppTypography.label(
-                              size: 11, color: AppColors.warning)),
-                      Text('8 cm',
-                          style: AppTypography.caption()),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _RatioBox — 30 : 2 large-number display
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _RatioBox extends StatelessWidget {
-  const _RatioBox();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.sm + AppSpacing.xs),
-      decoration: AppDecorations.primaryCard(),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Column(
-            children: [
-              Text('30',
-                  style: AppTypography.numericDisplay(
-                      size: 36, color: AppColors.primary)),
-              Text('COMPRESSIONS',
-                  style: AppTypography.badge(
-                      size: 10, color: AppColors.primary)),
-            ],
-          ),
-          Padding(
-            padding:
-            const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Text(':',
-                style: AppTypography.heading(
-                    size: 32, color: AppColors.textDisabled)),
-          ),
-          Column(
-            children: [
-              Text('2',
-                  style: AppTypography.numericDisplay(
-                      size: 36, color: AppColors.primaryAlt)),
-              Text('BREATHS',
-                  style: AppTypography.badge(
-                      size: 10, color: AppColors.primaryAlt)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _PadPlacementSVG — torso outline + two numbered pads (CustomPaint)
-// Preserved from original _AedSchematicPainter, no changes to logic.
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _PadPlacementSVG extends StatelessWidget {
-  const _PadPlacementSVG();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          height: AppSpacing.guideSchematicH,
-          width: 130,
-          child: CustomPaint(
-            painter: _AedSchematicPainter(),
-            child: const SizedBox.expand(),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _PadLabel(
-                  number: '①',
-                  text: 'Below right\ncollarbone',
-                  color: AppColors.warning),
-              const SizedBox(height: AppSpacing.md),
-              const _PadLabel(
-                  number: '②',
-                  text: 'Left side,\nbelow armpit',
-                  color: AppColors.warning),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Dry chest first\nRemove clothing\nNo metal on skin',
-                style: AppTypography.caption(),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PadLabel extends StatelessWidget {
-  final String number;
-  final String text;
-  final Color color;
-
-  const _PadLabel({
-    required this.number,
-    required this.text,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(number,
-            style: AppTypography.bodyMedium(size: 16, color: color)),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(text,
-              style: AppTypography.body(
-                  size: 12, color: AppColors.textSecondary)),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _PediatricTable — adult vs infant vs child
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _PediatricTable extends StatelessWidget {
-  const _PediatricTable();
-
-  static const _rows = [
-    ['Depth', '5–6 cm', '4 cm', '4–5 cm'],
-    ['Hands', 'Two hands', '2 fingers', '1–2 hands'],
-    ['Ratio', '30 : 2', '15 : 2 (×2)', '15 : 2 (×2)'],
-    ['Breaths', 'Full breath', 'Gentle puff', 'Small breath'],
-    ['AED', 'Adult pads', 'Ped. pads\nfront/back', 'Ped. if available'],
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Table(
-      columnWidths: const {
-        0: FlexColumnWidth(1.4),
-        1: FlexColumnWidth(1.4),
-        2: FlexColumnWidth(1.5),
-        3: FlexColumnWidth(1.5),
-      },
-      children: [
-        // Header row
-        const TableRow(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: AppColors.divider, width: 1.5),
-            ),
-          ),
-          children: [
-            SizedBox(height: AppSpacing.lg),
-            _TableHeader('Adult'),
-            _TableHeader('Infant\n<1 yr', color: AppColors.pediatric),
-            _TableHeader('Child\n1–8 yr', color: AppColors.pediatric),
-          ],
-        ),
-        // Data rows
-        for (var i = 0; i < _rows.length; i++)
-          TableRow(
-            decoration: BoxDecoration(
-              color: i.isEven ? AppColors.screenBgGrey : AppColors.white,
-            ),
-            children: [
-              _TableCell(_rows[i][0], bold: true),
-              _TableCell(_rows[i][1],
-                  color: AppColors.textSecondary),
-              _TableCell(_rows[i][2],
-                  color: AppColors.pediatric, bold: true),
-              _TableCell(_rows[i][3],
-                  color: AppColors.pediatric, bold: true),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-class _TableHeader extends StatelessWidget {
-  final String text;
-  final Color color;
-
-  const _TableHeader(this.text, {this.color = AppColors.textSecondary});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(
-          bottom: AppSpacing.xs, right: AppSpacing.xxs),
-      child: Text(text,
-          style: AppTypography.label(size: 10, color: color),
-          textAlign: TextAlign.center),
-    );
-  }
-}
-
-class _TableCell extends StatelessWidget {
-  final String text;
-  final Color color;
-  final bool bold;
-
-  const _TableCell(this.text,
-      {this.color = AppColors.textPrimary, this.bold = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.xs + AppSpacing.xxs,
-          horizontal: AppSpacing.xxs),
-      child: Text(
-        text,
-        style: bold
-            ? AppTypography.bodyMedium(size: 11, color: color)
-            : AppTypography.body(size: 11, color: color),
-        textAlign: TextAlign.center,
-      ),
     );
   }
 }
@@ -2485,122 +1549,4 @@ class _WhenToStopCard extends StatelessWidget {
       ),
     );
   }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// AED schematic painter — preserved from original, no logic changes
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class _AedSchematicPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-
-    final torsoPaint = Paint()
-      ..color = AppColors.warningBg
-      ..style = PaintingStyle.fill;
-    final torsoBorderPaint = Paint()
-      ..color = AppColors.warning.withValues(alpha: 0.4)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final torsoRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(cx, size.height * 0.52),
-        width: size.width * 0.70,
-        height: size.height * 0.86,
-      ),
-      const Radius.circular(AppSpacing.cardRadiusLg),
-    );
-    canvas.drawRRect(torsoRect, torsoPaint);
-    canvas.drawRRect(torsoRect, torsoBorderPaint);
-
-    final collarPaint = Paint()
-      ..color = AppColors.warning.withValues(alpha: 0.3)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(
-      Offset(cx - size.width * 0.30, size.height * 0.14),
-      Offset(cx + size.width * 0.30, size.height * 0.14),
-      collarPaint,
-    );
-
-    _drawPad(canvas,
-        label: '1',
-        center: Offset(cx + size.width * 0.20, size.height * 0.24),
-        color: AppColors.warning);
-    _drawPad(canvas,
-        label: '2',
-        center: Offset(cx - size.width * 0.26, size.height * 0.58),
-        color: AppColors.warning);
-
-    final linePaint = Paint()
-      ..color = AppColors.warning.withValues(alpha: 0.5)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final p1 = Offset(cx + size.width * 0.20, size.height * 0.24);
-    final p2 = Offset(cx - size.width * 0.26, size.height * 0.58);
-    _drawDashedLine(canvas, p1, p2, linePaint);
-  }
-
-  void _drawPad(
-      Canvas canvas, {
-        required String label,
-        required Offset center,
-        required Color color,
-      }) {
-    final padPaint = Paint()
-      ..color = color.withValues(alpha: 0.85)
-      ..style = PaintingStyle.fill;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: center,
-            width: AppSpacing.guideSchematicPadW,
-            height: AppSpacing.guideSchematicPadH),
-        const Radius.circular(AppSpacing.cardRadiusSm),
-      ),
-      padPaint,
-    );
-    final tp = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: const TextStyle(
-          fontSize: AppSpacing.guideSchematicLabelSize,
-          fontWeight: FontWeight.w800,
-          color: AppColors.textOnDark,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas,
-        Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
-  }
-
-  void _drawDashedLine(Canvas canvas, Offset p1, Offset p2, Paint paint) {
-    final dx = p2.dx - p1.dx;
-    final dy = p2.dy - p1.dy;
-    final dist = math.sqrt(dx * dx + dy * dy);
-    const dash = 6.0;
-    const gap = 4.0;
-    final nx = dx / dist;
-    final ny = dy / dist;
-    double t = 0;
-    while (t < dist) {
-      canvas.drawLine(
-        Offset(p1.dx + nx * t, p1.dy + ny * t),
-        Offset(
-          p1.dx + nx * (t + dash).clamp(0, dist),
-          p1.dy + ny * (t + dash).clamp(0, dist),
-        ),
-        paint,
-      );
-      t += dash + gap;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

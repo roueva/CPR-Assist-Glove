@@ -11,6 +11,12 @@ class AppConstants {
   AppConstants._();
 
   static const double accountPanelWidthFraction = 0.82;
+
+  // ── Training milestones (achievements + certificates) ─────────────────────
+  /// Session grade that counts as a qualifying training session.
+  static const double gradeQualifying = 75.0;
+  /// Session grade for the excellence achievement and certificate.
+  static const double gradeExcellent  = 90.0;
   static const double qrCodeSize = 180.0;
 
   // ═══════════════════════════════════════════════════════
