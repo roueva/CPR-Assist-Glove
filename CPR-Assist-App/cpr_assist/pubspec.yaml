@@ -2,7 +2,7 @@ name: cpr_assist
 description: "A Flutter app for CPR assistance with real-time feedback and BLE integration."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ">=3.0.0 <4.0.0"

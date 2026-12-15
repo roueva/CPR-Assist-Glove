@@ -20,7 +20,7 @@ A wearable glove with real-time Bluetooth feedback guides rescuers through every
 &nbsp;&nbsp;
 [![App Website](https://img.shields.io/badge/🌐%20Website-Visit-194E9D?style=for-the-badge)](https://roueva.github.io/CPR-Assist-Glove/)
 &nbsp;&nbsp;
-[![Latest Release](https://img.shields.io/badge/📦%20Release-v1.0.0-335484?style=for-the-badge)](https://github.com/roueva/CPR-Assist-Glove/releases/latest)
+[![Latest Release](https://img.shields.io/badge/📦%20Release-v1.1.0-335484?style=for-the-badge)](https://github.com/roueva/CPR-Assist-Glove/releases/latest)
 
 </div>
 

@@ -108,6 +108,10 @@ class _HelpAboutScreenState extends State<HelpAboutScreen> {
           const _SectionHeader(label: 'Support'),
           _SupportCard(),
 
+          // ── Image credits (CC BY-SA requires attribution) ───────────────
+          const _SectionHeader(label: 'Image Credits'),
+          const _CreditsCard(),
+
           const SizedBox(height: AppSpacing.xl),
         ],
       ),
@@ -324,6 +328,31 @@ class _SupportCard extends StatelessWidget {
             ),
           ],
         ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Image credits — mirrors assets/icons/guide/CREDITS.md
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _CreditsCard extends StatelessWidget {
+  const _CreditsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin:     const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding:    const EdgeInsets.all(AppSpacing.md),
+      decoration: AppDecorations.card(),
+      child: Text(
+        'Guide illustrations from Wikimedia Commons, cropped and resized.\n\n'
+        'Adult compression, airway, infant compression and child rescue '
+        'breath: BruceBlaus (Blausen Medical), CC BY-SA 4.0.\n'
+        'Recovery position: Rama, CC BY-SA 3.0 FR.\n'
+        'AED photo: GoTheMean, CC0 1.0.',
+        style: AppTypography.body(size: 13),
+      ),
     );
   }
 }
